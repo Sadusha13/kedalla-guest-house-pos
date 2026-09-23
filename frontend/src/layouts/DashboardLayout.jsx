@@ -88,7 +88,7 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row font-sans text-slate-800">
+    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row lg:h-screen lg:overflow-hidden font-sans text-slate-800">
       
       {/* Mobile Overlay */}
       {sidebarOpen && (
@@ -100,14 +100,13 @@ function DashboardLayout() {
 
       {/* Sidebar */}
       <aside className={`
-        fixed lg:static inset-y-0 left-0 z-50
+        fixed inset-y-0 left-0 z-50 h-screen
         w-72 bg-slate-900 text-white flex flex-col
         transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0
         transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none
       `}>
-        <div className="flex min-h-0 flex-1 flex-col">
-          {/* Brand Header */}
-          <div className="h-20 px-6 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/40">
+        {/* Brand Header */}
+        <div className="h-20 shrink-0 px-6 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/40">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white/10 p-1.5 backdrop-blur-md border border-white/15 flex items-center justify-center">
                 <img src={logo} alt="Kedalla" className="w-full h-full object-contain" />
@@ -125,10 +124,10 @@ function DashboardLayout() {
             >
               <X size={20} />
             </button>
-          </div>
+        </div>
 
-          {/* Navigation Links */}
-          <nav className="flex-1 overflow-y-auto scrollbar-none p-4">
+        {/* Navigation Links */}
+        <nav className="min-h-0 flex-1 overflow-y-auto scrollbar-none p-4">
             {navGroups.map((group, idx) => (
               <div key={idx} className="mb-5 last:mb-0">
                 <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center justify-between">
@@ -171,8 +170,7 @@ function DashboardLayout() {
                 </div>
               </div>
             ))}
-          </nav>
-        </div>
+        </nav>
 
         {/* Sidebar Footer User Profile */}
         <div className="shrink-0 border-t border-slate-800/80 bg-slate-950/50 p-4">
@@ -200,10 +198,10 @@ function DashboardLayout() {
       </aside>
 
       {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 min-w-0 flex min-h-0 flex-col lg:ml-72 lg:h-screen lg:overflow-y-auto">
         
         {/* Top Header Bar */}
-        <header className="h-20 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-sm/50">
+        <header className="h-20 shrink-0 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-sm/50">
           
           <div className="flex items-center gap-4">
             <button

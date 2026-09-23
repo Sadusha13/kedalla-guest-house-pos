@@ -1,63 +1,65 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
+import { useAuth } from '../context/AuthContext'
 import {
   Plus,
+  Search,
   Pencil,
   Trash2,
   X,
-  Search,
-  CalendarDays,
-  BedDouble,
-  Users,
   UserPlus,
-  CheckCircle2,
-  LogOut,
-  Loader2,
-  UserRound,
-  Phone,
-  CreditCard,
-  MapPin,
-  Car,
-  Building2,
+  Users,
+  CalendarDays,
   LogIn,
-  AlertCircle,
-  Clock,
-  Sparkles,
-  Filter
+  LogOut,
+  RefreshCw,
+  BedDouble,
+  Phone,
+  Car,
+  CreditCard,
 } from 'lucide-react'
 
-const BOOKING_API = '/api/bookings'
-const ROOM_API = '/api/rooms'
-const GUEST_API = '/api/guests'
-const BOOKING_GUEST_API = '/api/booking-guests'
-
 function Bookings() {
+  const { user } = useAuth()
+  const isOwner = user?.role === 'OWNER'
+
+  // =========================
+  // DATA
+  // =========================
   const [bookings, setBookings] = useState([])
   const [rooms, setRooms] = useState([])
   const [guests, setGuests] = useState([])
   const [bookingGuests, setBookingGuests] = useState({})
 
+  // =========================
+  // UI
+  // =========================
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-  const [showForm, setShowForm] = useState(false)
-  const [showGuestSearch, setShowGuestSearch] = useState(false)
-  const [showNewGuestForm, setShowNewGuestForm] = useState(false)
+  const [showModal, setShowModal] = useState(false)
+  const [showGuestModal, setShowGuestModal] = useState(false)
 
   const [editingBooking, setEditingBooking] = useState(null)
-  const [error, setError] = useState('')
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
 
-  const [guestSearch, setGuestSearch] = useState('')
-  const [guestSearchType, setGuestSearchType] = useState('name')
-  const [guestSelectionMode, setGuestSelectionMode] = useState(null)
-
+  // =========================
+  // GUEST SELECTION
+  // =========================
   const [mainGuest, setMainGuest] = useState(null)
   const [additionalGuests, setAdditionalGuests] = useState([])
-  const [existingBookingGuests, setExistingBookingGuests] = useState([])
 
-  const [newGuestData, setNewGuestData] = useState({
+  const [guestSearch, setGuestSearch] = useState('')
+  const [guestSelectionMode, setGuestSelectionMode] = useState('main')
+
+  // =========================
+  // NEW GUEST
+  // =========================
+  const [newGuest, setNewGuest] = useState({
     name: '',
     nic: '',
     address: '',
@@ -66,7 +68,10 @@ function Bookings() {
     vehicleNo: '',
   })
 
-  const [formData, setFormData] = useState({
+  // =========================
+  // BOOKING FORM
+  // =========================
+  const [form, setForm] = useState({
     bookingNo: '',
     roomId: '',
     checkIn: '',
@@ -75,63 +80,170 @@ function Bookings() {
     status: 'RESERVED',
   })
 
-  useEffect(() => {
-    fetchAllData()
-  }, [])
-
+  // =========================================================
+  // LOAD ALL DATA
+  // =========================================================
   const fetchAllData = async () => {
     try {
       setLoading(true)
       setError('')
 
-      const [bookingsResponse, roomsResponse, guestsResponse] = await Promise.all([
-        api.get(BOOKING_API).catch(() => ({ data: [] })),
-        api.get(ROOM_API).catch(() => ({ data: [] })),
-        api.get(GUEST_API).catch(() => ({ data: [] })),
+      const [bookingRes, roomRes, guestRes] = await Promise.all([
+        api.get('/api/bookings'),
+        api.get('/api/rooms'),
+        api.get('/api/guests'),
       ])
 
-      const bookingData = bookingsResponse.data || []
-      const roomData = roomsResponse.data || []
-      const guestData = guestsResponse.data || []
+      const bookingData = bookingRes.data || []
+      const roomData = roomRes.data || []
+      const guestData = guestRes.data || []
 
       setBookings(bookingData)
       setRooms(roomData)
       setGuests(guestData)
 
-      const bookingGuestMap = {}
+      // Load guests linked to each booking
+      const guestMap = {}
+
       await Promise.all(
         bookingData.map(async (booking) => {
           try {
-            const res = await api.get(`${BOOKING_GUEST_API}/booking/${booking.id}`)
-            bookingGuestMap[booking.id] = res.data || []
-          } catch {
-            bookingGuestMap[booking.id] = []
+            const response = await api.get(
+              `/api/booking-guests/booking/${booking.id}`
+            )
+
+            guestMap[booking.id] = response.data || []
+          } catch (err) {
+            console.error(
+              `Failed to load guests for booking ${booking.id}`,
+              err
+            )
+
+            guestMap[booking.id] = []
           }
         })
       )
-      setBookingGuests(bookingGuestMap)
+
+      setBookingGuests(guestMap)
     } catch (err) {
-      console.error('Error fetching data:', err)
-      setError('Unable to load booking data.')
+      console.error(err)
+
+      if (err.response?.status === 401) {
+        setError('Session expired. Please login again.')
+      } else if (err.response?.status === 403) {
+        setError('You do not have permission to view bookings.')
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Failed to load booking information.'
+        )
+      }
     } finally {
       setLoading(false)
     }
   }
 
+  useEffect(() => {
+    fetchAllData()
+  }, [])
+
+  // =========================================================
+  // HELPERS
+  // =========================================================
+
   const generateBookingNumber = () => {
-    let maxNum = 0
-    bookings.forEach((b) => {
-      const match = b.bookingNo?.match(/BK-(\d+)/i)
-      if (match) {
-        const num = parseInt(match[1], 10)
-        if (num > maxNum) maxNum = num
-      }
-    })
-    return `BK-${String(maxNum + 1).padStart(5, '0')}`
+    const date = new Date()
+
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    const time = String(date.getTime()).slice(-5)
+
+    return `BK-${year}${month}${day}-${time}`
   }
 
+  const formatDateTime = (value) => {
+    if (!value) return '-'
+
+    const date = new Date(value)
+
+    if (Number.isNaN(date.getTime())) {
+      return value
+    }
+
+    return date.toLocaleString('en-LK', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
+  const formatDateTimeForInput = (value) => {
+    if (!value) return ''
+
+    const date = new Date(value)
+
+    if (Number.isNaN(date.getTime())) {
+      return ''
+    }
+
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+
+    return `${year}-${month}-${day}T${hours}:${minutes}`
+  }
+
+  const getRoom = (roomId) => {
+    return rooms.find((room) => Number(room.id) === Number(roomId))
+  }
+
+  const getGuest = (guestId) => {
+    return guests.find((guest) => Number(guest.id) === Number(guestId))
+  }
+
+  // =========================================================
+  // AVAILABLE ROOMS
+  //
+  // IMPORTANT:
+  // New bookings only show AVAILABLE rooms.
+  //
+  // When editing a booking, the current room is also included
+  // so the user does not lose the existing room selection.
+  // =========================================================
+
+  const selectableRooms = useMemo(() => {
+    if (editingBooking) {
+      return rooms
+        .filter(
+          (room) =>
+            room.status === 'AVAILABLE' ||
+            Number(room.id) === Number(editingBooking.roomId)
+        )
+        .sort(
+          (a, b) =>
+            Number(a.roomNumber) - Number(b.roomNumber)
+        )
+    }
+
+    return rooms
+      .filter((room) => room.status === 'AVAILABLE')
+      .sort(
+        (a, b) =>
+          Number(a.roomNumber) - Number(b.roomNumber)
+      )
+  }, [rooms, editingBooking])
+
+  // =========================================================
+  // RESET FORM
+  // =========================================================
+
   const resetForm = () => {
-    setFormData({
+    setForm({
       bookingNo: generateBookingNumber(),
       roomId: '',
       checkIn: '',
@@ -139,134 +251,193 @@ function Bookings() {
       numberOfGuests: 1,
       status: 'RESERVED',
     })
+
     setMainGuest(null)
     setAdditionalGuests([])
-    setExistingBookingGuests([])
-    setEditingBooking(null)
     setGuestSearch('')
-    setGuestSelectionMode(null)
-    setError('')
+    setEditingBooking(null)
+
+    setNewGuest({
+      name: '',
+      nic: '',
+      address: '',
+      telephone: '',
+      companyName: '',
+      vehicleNo: '',
+    })
   }
 
-  const handleAddBooking = () => {
+  // =========================================================
+  // OPEN NEW BOOKING
+  // =========================================================
+
+  const handleNewBooking = () => {
     resetForm()
-    setShowForm(true)
+    setShowModal(true)
+    setError('')
+    setSuccess('')
   }
 
-  const handleEditBooking = async (booking) => {
+  // =========================================================
+  // OPEN EDIT
+  // =========================================================
+
+  const handleEditBooking = (booking) => {
     setEditingBooking(booking)
-    setFormData({
+
+    setForm({
       bookingNo: booking.bookingNo || '',
       roomId: booking.roomId || '',
-      checkIn: booking.checkIn ? booking.checkIn.slice(0, 16) : '',
-      checkOut: booking.checkOut ? booking.checkOut.slice(0, 16) : '',
+      checkIn: formatDateTimeForInput(booking.checkIn),
+      checkOut: formatDateTimeForInput(booking.checkOut),
       numberOfGuests: booking.numberOfGuests || 1,
       status: booking.status || 'RESERVED',
     })
-    setMainGuest(null)
-    setAdditionalGuests([])
+
+    const linkedGuests = bookingGuests[booking.id] || []
+
+    const mainLink = linkedGuests.find(
+      (item) => item.guestType === 'MAIN'
+    )
+
+    const additionalLinks = linkedGuests.filter(
+      (item) => item.guestType === 'ADDITIONAL'
+    )
+
+    if (mainLink) {
+      const guest = getGuest(mainLink.guestId)
+
+      if (guest) {
+        setMainGuest(guest)
+      }
+    } else {
+      setMainGuest(null)
+    }
+
+    const additional = additionalLinks
+      .map((item) => getGuest(item.guestId))
+      .filter(Boolean)
+
+    setAdditionalGuests(additional)
+
+    setGuestSearch('')
+    setShowModal(true)
     setError('')
-
-    try {
-      const res = await api.get(`${BOOKING_GUEST_API}/booking/${booking.id}`)
-      const links = res.data || []
-      setExistingBookingGuests(links)
-
-      const mainLink = links.find((item) => item.guestType === 'MAIN')
-      if (mainLink) {
-        const g = guests.find((item) => item.id === mainLink.guestId)
-        if (g) setMainGuest(g)
-      }
-
-      const additionalLinks = links.filter((item) => item.guestType === 'ADDITIONAL')
-      const addData = additionalLinks
-        .map((item) => guests.find((g) => g.id === item.guestId))
-        .filter(Boolean)
-      setAdditionalGuests(addData)
-    } catch (err) {
-      console.error('Error fetching booking guests:', err)
-    }
-    setShowForm(true)
+    setSuccess('')
   }
 
-  const handleDeleteBooking = async (bookingId) => {
-    if (!window.confirm('Are you sure you want to delete this booking?')) return
-    try {
-      await api.delete(`${BOOKING_API}/${bookingId}`)
-      await fetchAllData()
-    } catch (err) {
-      console.error('Error deleting booking:', err)
-      setError('Unable to delete booking.')
-    }
+  // =========================================================
+  // FORM CHANGE
+  // =========================================================
+
+  const handleFormChange = (e) => {
+    const { name, value } = e.target
+
+    setForm((prev) => ({
+      ...prev,
+      [name]:
+        name === 'numberOfGuests'
+          ? Number(value)
+          : value,
+    }))
   }
 
-  const handleSelectGuest = (guest) => {
-    if (guestSelectionMode === 'main') {
-      setMainGuest(guest)
-    } else if (guestSelectionMode === 'additional') {
-      if (additionalGuests.some((g) => g.id === guest.id) || mainGuest?.id === guest.id) {
-        setError('Guest already added to this booking.')
-        return
-      }
-      setAdditionalGuests((prev) => [...prev, guest])
+  // =========================================================
+  // GUEST SEARCH
+  // =========================================================
+
+  const filteredGuests = useMemo(() => {
+    const keyword = guestSearch.trim().toLowerCase()
+
+    if (!keyword) {
+      return guests.slice(0, 10)
     }
-    setShowGuestSearch(false)
-    setGuestSelectionMode(null)
+
+    return guests
+      .filter((guest) => {
+        return (
+          guest.name?.toLowerCase().includes(keyword) ||
+          guest.nic?.toLowerCase().includes(keyword) ||
+          guest.telephone?.toLowerCase().includes(keyword) ||
+          guest.vehicleNo?.toLowerCase().includes(keyword)
+        )
+      })
+      .slice(0, 20)
+  }, [guests, guestSearch])
+
+  // =========================================================
+  // SELECT MAIN GUEST
+  // =========================================================
+
+  const handleSelectMainGuest = (guest) => {
+    setMainGuest(guest)
+    setGuestSearch('')
   }
+
+  // =========================================================
+  // SELECT ADDITIONAL GUEST
+  // =========================================================
+
+  const handleSelectAdditionalGuest = (guest) => {
+    if (!mainGuest) {
+      setError('Please select the main guest first.')
+      return
+    }
+
+    const alreadyAdded = additionalGuests.some(
+      (item) => Number(item.id) === Number(guest.id)
+    )
+
+    if (
+      alreadyAdded ||
+      Number(mainGuest.id) === Number(guest.id)
+    ) {
+      setError('This guest is already selected.')
+      return
+    }
+
+    setAdditionalGuests((prev) => [
+      ...prev,
+      guest,
+    ])
+
+    setGuestSearch('')
+  }
+
+  // =========================================================
+  // REMOVE ADDITIONAL GUEST
+  // =========================================================
+
+  const removeAdditionalGuest = (guestId) => {
+    setAdditionalGuests((prev) =>
+      prev.filter(
+        (guest) => Number(guest.id) !== Number(guestId)
+      )
+    )
+  }
+
+  // =========================================================
+  // NEW GUEST FORM
+  // =========================================================
+
+  const handleNewGuestChange = (e) => {
+    const { name, value } = e.target
+
+    setNewGuest((prev) => ({
+      ...prev,
+      [name]: value,
+    }))
+  }
+
+  // =========================================================
+  // CREATE NEW GUEST
+  // =========================================================
 
   const handleCreateNewGuest = async (e) => {
     e.preventDefault()
-    if (!newGuestData.name.trim()) {
+
+    if (!newGuest.name.trim()) {
       setError('Guest name is required.')
-      return
-    }
-    try {
-      setError('')
-      const res = await api.post(GUEST_API, {
-        name: newGuestData.name.trim(),
-        nic: newGuestData.nic.trim() || null,
-        address: newGuestData.address.trim() || null,
-        telephone: newGuestData.telephone.trim() || null,
-        companyName: newGuestData.companyName.trim() || null,
-        vehicleNo: newGuestData.vehicleNo.trim() || null,
-      })
-      const newGuest = res.data
-      setGuests((prev) => [...prev, newGuest])
-
-      if (guestSelectionMode === 'main' || !mainGuest) {
-        setMainGuest(newGuest)
-      } else if (guestSelectionMode === 'additional') {
-        setAdditionalGuests((prev) => [...prev, newGuest])
-      }
-
-      setShowNewGuestForm(false)
-      setGuestSelectionMode(null)
-      setNewGuestData({
-        name: '',
-        nic: '',
-        address: '',
-        telephone: '',
-        companyName: '',
-        vehicleNo: '',
-      })
-    } catch (err) {
-      console.error('Error creating guest:', err)
-      setError('Unable to create new guest.')
-    }
-  }
-
-  const handleSubmitBooking = async (e) => {
-    e.preventDefault()
-    if (!mainGuest) {
-      setError('Please select a main guest.')
-      return
-    }
-    if (!formData.roomId) {
-      setError('Please select a room.')
-      return
-    }
-    if (!formData.checkIn) {
-      setError('Please select check-in date/time.')
       return
     }
 
@@ -274,291 +445,821 @@ function Bookings() {
       setSaving(true)
       setError('')
 
-      const payload = {
-        bookingNo: formData.bookingNo,
-        roomId: Number(formData.roomId),
-        checkIn: formData.checkIn,
-        checkOut: formData.checkOut || null,
-        numberOfGuests: Number(formData.numberOfGuests),
-        status: formData.status,
-      }
+      const response = await api.post('/api/guests', {
+        name: newGuest.name.trim(),
+        nic: newGuest.nic.trim() || null,
+        address: newGuest.address.trim(),
+        telephone: newGuest.telephone.trim(),
+        companyName: newGuest.companyName.trim(),
+        vehicleNo: newGuest.vehicleNo.trim(),
+      })
 
-      if (!editingBooking) {
-        const res = await api.post(BOOKING_API, payload)
-        const newBooking = res.data
-        await api.post(BOOKING_GUEST_API, {
-          bookingId: newBooking.id,
-          guestId: mainGuest.id,
-          guestType: 'MAIN',
-        })
-        for (const addG of additionalGuests) {
-          await api.post(BOOKING_GUEST_API, {
-            bookingId: newBooking.id,
-            guestId: addG.id,
-            guestType: 'ADDITIONAL',
-          })
-        }
+      const createdGuest = response.data
+
+      setGuests((prev) => [
+        ...prev,
+        createdGuest,
+      ])
+
+      if (
+        guestSelectionMode === 'main' ||
+        !mainGuest
+      ) {
+        setMainGuest(createdGuest)
       } else {
-        await api.put(`${BOOKING_API}/${editingBooking.id}`, payload)
-        for (const link of existingBookingGuests) {
-          await api.delete(`${BOOKING_GUEST_API}/${link.id}`).catch(() => {})
-        }
-        await api.post(BOOKING_GUEST_API, {
-          bookingId: editingBooking.id,
-          guestId: mainGuest.id,
-          guestType: 'MAIN',
-        })
-        for (const addG of additionalGuests) {
-          await api.post(BOOKING_GUEST_API, {
-            bookingId: editingBooking.id,
-            guestId: addG.id,
-            guestType: 'ADDITIONAL',
-          })
-        }
+        setAdditionalGuests((prev) => [
+          ...prev,
+          createdGuest,
+        ])
       }
 
-      await fetchAllData()
-      setShowForm(false)
-      resetForm()
+      setNewGuest({
+        name: '',
+        nic: '',
+        address: '',
+        telephone: '',
+        companyName: '',
+        vehicleNo: '',
+      })
+
+      setShowGuestModal(false)
+
+      setSuccess('New guest created successfully.')
     } catch (err) {
-      console.error('Error saving booking:', err)
-      setError('Error saving booking. Check room availability.')
+      console.error(err)
+
+      setError(
+        err.response?.data?.message ||
+          'Failed to create guest.'
+      )
     } finally {
       setSaving(false)
     }
   }
 
-  // Filtered bookings
-  const filteredBookings = bookings.filter((b) => {
-    const matchesStatus = statusFilter === 'ALL' || b.status === statusFilter
-    const room = rooms.find((r) => r.id === b.roomId)
-    const links = bookingGuests[b.id] || []
-    const mainGLink = links.find((l) => l.guestType === 'MAIN')
-    const mainG = guests.find((g) => g.id === mainGLink?.guestId)
+  // =========================================================
+  // OPEN NEW GUEST MODAL
+  // =========================================================
 
-    const q = search.toLowerCase()
-    const matchesSearch =
-      !q ||
-      b.bookingNo?.toLowerCase().includes(q) ||
-      room?.roomNumber?.toLowerCase().includes(q) ||
-      mainG?.name?.toLowerCase().includes(q) ||
-      b.status?.toLowerCase().includes(q)
+  const openNewGuestModal = (mode) => {
+    setGuestSelectionMode(mode)
 
-    return matchesStatus && matchesSearch
-  })
+    setNewGuest({
+      name: '',
+      nic: '',
+      address: '',
+      telephone: '',
+      companyName: '',
+      vehicleNo: '',
+    })
 
-  // Status stats
-  const totalCount = bookings.length
-  const reservedCount = bookings.filter((b) => b.status === 'RESERVED').length
-  const checkedInCount = bookings.filter((b) => b.status === 'CHECKED_IN').length
-  const checkedOutCount = bookings.filter((b) => b.status === 'CHECKED_OUT').length
+    setShowGuestModal(true)
+    setError('')
+  }
 
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'RESERVED':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">Reserved</span>
-      case 'CHECKED_IN':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Checked In</span>
-      case 'CHECKED_OUT':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">Checked Out</span>
-      case 'CANCELLED':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Cancelled</span>
-      default:
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">{status}</span>
+  // =========================================================
+  // SAVE BOOKING
+  // =========================================================
+
+  const handleSaveBooking = async (e) => {
+    e.preventDefault()
+
+    setError('')
+    setSuccess('')
+
+    // -------------------------
+    // Validation
+    // -------------------------
+
+    if (!form.roomId) {
+      setError('Please select a room.')
+      return
+    }
+
+    if (!mainGuest) {
+      setError('Please select a main guest.')
+      return
+    }
+
+    if (!form.checkIn) {
+      setError('Please select check-in date and time.')
+      return
+    }
+
+    if (!form.checkOut) {
+      setError('Please select check-out date and time.')
+      return
+    }
+
+    if (
+      new Date(form.checkOut) <=
+      new Date(form.checkIn)
+    ) {
+      setError(
+        'Check-out must be after check-in.'
+      )
+      return
+    }
+
+    const totalSelectedGuests =
+      1 + additionalGuests.length
+
+    if (
+      Number(form.numberOfGuests) !==
+      totalSelectedGuests
+    ) {
+      setError(
+        `Number of guests should be ${totalSelectedGuests} based on the selected guests.`
+      )
+      return
+    }
+
+    try {
+      setSaving(true)
+
+      const bookingPayload = {
+        bookingNo: form.bookingNo.trim(),
+        roomId: Number(form.roomId),
+        checkIn: form.checkIn,
+        checkOut: form.checkOut,
+        numberOfGuests: Number(
+          form.numberOfGuests
+        ),
+        status: form.status,
+      }
+
+      let booking
+
+      // =====================================================
+      // CREATE
+      // =====================================================
+
+      if (!editingBooking) {
+        const response = await api.post(
+          '/api/bookings',
+          bookingPayload
+        )
+
+        booking = response.data
+
+        // Main guest
+        await api.post('/api/booking-guests', {
+          bookingId: booking.id,
+          guestId: mainGuest.id,
+          guestType: 'MAIN',
+        })
+
+        // Additional guests
+        for (const guest of additionalGuests) {
+          await api.post('/api/booking-guests', {
+            bookingId: booking.id,
+            guestId: guest.id,
+            guestType: 'ADDITIONAL',
+          })
+        }
+
+        setSuccess(
+          'Booking created successfully.'
+        )
+      }
+
+      // =====================================================
+      // UPDATE
+      // =====================================================
+
+      else {
+        const response = await api.put(
+          `/api/bookings/${editingBooking.id}`,
+          bookingPayload
+        )
+
+        booking = response.data
+
+        // Remove old links
+        const oldLinks =
+          bookingGuests[editingBooking.id] || []
+
+        for (const link of oldLinks) {
+          await api.delete(
+            `/api/booking-guests/${link.id}`
+          )
+        }
+
+        // Add main guest again
+        await api.post('/api/booking-guests', {
+          bookingId: booking.id,
+          guestId: mainGuest.id,
+          guestType: 'MAIN',
+        })
+
+        // Add additional guests
+        for (const guest of additionalGuests) {
+          await api.post('/api/booking-guests', {
+            bookingId: booking.id,
+            guestId: guest.id,
+            guestType: 'ADDITIONAL',
+          })
+        }
+
+        setSuccess(
+          'Booking updated successfully.'
+        )
+      }
+
+      await fetchAllData()
+
+      setTimeout(() => {
+        setShowModal(false)
+        resetForm()
+      }, 500)
+    } catch (err) {
+      console.error(err)
+
+      setError(
+        err.response?.data?.message ||
+          'Failed to save booking.'
+      )
+    } finally {
+      setSaving(false)
     }
   }
 
+  // =========================================================
+  // DELETE BOOKING
+  // =========================================================
+
+  const handleDeleteBooking = async (booking) => {
+    if (!isOwner) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Delete booking ${booking.bookingNo}?`
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setError('')
+
+      await api.delete(
+        `/api/bookings/${booking.id}`
+      )
+
+      setSuccess(
+        'Booking deleted successfully.'
+      )
+
+      await fetchAllData()
+    } catch (err) {
+      console.error(err)
+
+      setError(
+        err.response?.data?.message ||
+          'Failed to delete booking.'
+      )
+    }
+  }
+
+  // =========================================================
+  // CHECK-IN
+  // =========================================================
+
+  const handleCheckIn = async (booking) => {
+    const confirmed = window.confirm(
+      `Check-in booking ${booking.bookingNo}?`
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setError('')
+      setSuccess('')
+
+      await api.post(
+        `/api/bookings/${booking.id}/check-in`
+      )
+
+      setSuccess(
+        `Booking ${booking.bookingNo} checked in successfully.`
+      )
+
+      await fetchAllData()
+    } catch (err) {
+      console.error(err)
+
+      setError(
+        err.response?.data?.message ||
+          'Failed to check in booking.'
+      )
+    }
+  }
+
+  // =========================================================
+  // CHECK-OUT
+  // =========================================================
+
+  const handleCheckOut = async (booking) => {
+    const confirmed = window.confirm(
+      `Check-out booking ${booking.bookingNo}?`
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setError('')
+      setSuccess('')
+
+      await api.post(
+        `/api/bookings/${booking.id}/check-out`
+      )
+
+      setSuccess(
+        `Booking ${booking.bookingNo} checked out successfully.`
+      )
+
+      await fetchAllData()
+    } catch (err) {
+      console.error(err)
+
+      setError(
+        err.response?.data?.message ||
+          'Failed to check out booking.'
+      )
+    }
+  }
+
+  // =========================================================
+  // FILTER BOOKINGS
+  // =========================================================
+
+  const filteredBookings = useMemo(() => {
+    const keyword = search.trim().toLowerCase()
+
+    return bookings.filter((booking) => {
+      const room = getRoom(booking.roomId)
+
+      const linkedGuests =
+        bookingGuests[booking.id] || []
+
+      const guestNames = linkedGuests
+        .map((item) => getGuest(item.guestId)?.name)
+        .filter(Boolean)
+        .join(' ')
+
+      const matchesSearch =
+        !keyword ||
+        booking.bookingNo
+          ?.toLowerCase()
+          .includes(keyword) ||
+        room?.roomNumber
+          ?.toLowerCase()
+          .includes(keyword) ||
+        guestNames
+          .toLowerCase()
+          .includes(keyword)
+
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        booking.status === statusFilter
+
+      return matchesSearch && matchesStatus
+    })
+  }, [
+    bookings,
+    search,
+    statusFilter,
+    bookingGuests,
+    rooms,
+    guests,
+  ])
+
+  // =========================================================
+  // STATS
+  // =========================================================
+
+  const stats = useMemo(() => {
+    return {
+      total: bookings.length,
+
+      reserved: bookings.filter(
+        (b) => b.status === 'RESERVED'
+      ).length,
+
+      checkedIn: bookings.filter(
+        (b) => b.status === 'CHECKED_IN'
+      ).length,
+
+      checkedOut: bookings.filter(
+        (b) => b.status === 'CHECKED_OUT'
+      ).length,
+    }
+  }, [bookings])
+
+  // =========================================================
+  // STATUS STYLE
+  // =========================================================
+
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case 'RESERVED':
+        return 'bg-yellow-100 text-yellow-700'
+
+      case 'CONFIRMED':
+        return 'bg-blue-100 text-blue-700'
+
+      case 'CHECKED_IN':
+        return 'bg-green-100 text-green-700'
+
+      case 'CHECKED_OUT':
+        return 'bg-gray-100 text-gray-700'
+
+      case 'CANCELLED':
+        return 'bg-red-100 text-red-700'
+
+      default:
+        return 'bg-gray-100 text-gray-700'
+    }
+  }
+
+  // =========================================================
+  // BOOKING GUEST DISPLAY
+  // =========================================================
+
+  const getBookingGuestNames = (bookingId) => {
+    const linkedGuests =
+      bookingGuests[bookingId] || []
+
+    return linkedGuests
+      .map((link) => {
+        const guest = getGuest(link.guestId)
+
+        if (!guest) return null
+
+        return guest.name
+      })
+      .filter(Boolean)
+  }
+
+  // =========================================================
+  // LOADING
+  // =========================================================
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <RefreshCw className="mx-auto mb-3 h-8 w-8 animate-spin text-blue-600" />
+
+          <p className="text-sm text-gray-600">
+            Loading bookings...
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // =========================================================
+  // UI
+  // =========================================================
+
   return (
     <div className="space-y-6">
-      
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* =====================================================
+          HEADER
+      ====================================================== */}
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reservations & Stays</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Manage resort bookings, room allocations, and guest assignments</p>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Reservations & Bookings
+          </h1>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Manage room reservations, guests and stays.
+          </p>
         </div>
 
         <button
-          onClick={handleAddBooking}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition active:scale-95"
+          onClick={handleNewBooking}
+          className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-700"
         >
-          <Plus size={18} /> New Reservation
+          <Plus size={20} />
+          New Reservation
         </button>
       </div>
 
-      {/* KPI Stats Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div 
-          onClick={() => setStatusFilter('ALL')}
-          className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === 'ALL' ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20' : 'bg-white text-slate-800 border-slate-200/80 hover:border-blue-300'}`}
-        >
-          <p className={`text-xs font-semibold ${statusFilter === 'ALL' ? 'text-blue-100' : 'text-slate-400'}`}>Total Bookings</p>
-          <p className="text-2xl font-extrabold mt-1">{totalCount}</p>
+      {/* =====================================================
+          ALERTS
+      ====================================================== */}
+
+      {error && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{error}</span>
+
+          <button
+            onClick={() => setError('')}
+            className="font-bold"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {success && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          <span>{success}</span>
+
+          <button
+            onClick={() => setSuccess('')}
+            className="font-bold"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* =====================================================
+          STATS
+      ====================================================== */}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border bg-white p-4 shadow-sm">
+          <p className="text-sm text-gray-500">
+            Total
+          </p>
+
+          <p className="mt-1 text-2xl font-bold text-gray-900">
+            {stats.total}
+          </p>
         </div>
 
-        <div 
-          onClick={() => setStatusFilter('RESERVED')}
-          className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === 'RESERVED' ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20' : 'bg-white text-slate-800 border-slate-200/80 hover:border-blue-300'}`}
-        >
-          <p className={`text-xs font-semibold ${statusFilter === 'RESERVED' ? 'text-blue-100' : 'text-slate-400'}`}>Reserved</p>
-          <p className="text-2xl font-extrabold text-blue-600 mt-1" style={{ color: statusFilter === 'RESERVED' ? 'white' : '' }}>{reservedCount}</p>
+        <div className="rounded-2xl border bg-white p-4 shadow-sm">
+          <p className="text-sm text-gray-500">
+            Reserved
+          </p>
+
+          <p className="mt-1 text-2xl font-bold text-yellow-600">
+            {stats.reserved}
+          </p>
         </div>
 
-        <div 
-          onClick={() => setStatusFilter('CHECKED_IN')}
-          className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === 'CHECKED_IN' ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/20' : 'bg-white text-slate-800 border-slate-200/80 hover:border-emerald-300'}`}
-        >
-          <p className={`text-xs font-semibold ${statusFilter === 'CHECKED_IN' ? 'text-emerald-100' : 'text-slate-400'}`}>Checked In</p>
-          <p className="text-2xl font-extrabold text-emerald-600 mt-1" style={{ color: statusFilter === 'CHECKED_IN' ? 'white' : '' }}>{checkedInCount}</p>
+        <div className="rounded-2xl border bg-white p-4 shadow-sm">
+          <p className="text-sm text-gray-500">
+            Checked In
+          </p>
+
+          <p className="mt-1 text-2xl font-bold text-green-600">
+            {stats.checkedIn}
+          </p>
         </div>
 
-        <div 
-          onClick={() => setStatusFilter('CHECKED_OUT')}
-          className={`p-4 rounded-2xl border transition cursor-pointer ${statusFilter === 'CHECKED_OUT' ? 'bg-slate-800 text-white border-slate-800 shadow-md' : 'bg-white text-slate-800 border-slate-200/80 hover:border-slate-300'}`}
-        >
-          <p className={`text-xs font-semibold ${statusFilter === 'CHECKED_OUT' ? 'text-slate-300' : 'text-slate-400'}`}>Checked Out</p>
-          <p className="text-2xl font-extrabold text-slate-700 mt-1" style={{ color: statusFilter === 'CHECKED_OUT' ? 'white' : '' }}>{checkedOutCount}</p>
+        <div className="rounded-2xl border bg-white p-4 shadow-sm">
+          <p className="text-sm text-gray-500">
+            Checked Out
+          </p>
+
+          <p className="mt-1 text-2xl font-bold text-gray-600">
+            {stats.checkedOut}
+          </p>
         </div>
       </div>
 
-      {/* Filter and Search Toolbar */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search booking no, room, guest..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
+      {/* =====================================================
+          SEARCH / FILTER
+      ====================================================== */}
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Filter size={16} className="text-slate-400" />
+      <div className="rounded-2xl border bg-white p-4 shadow-sm">
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <div className="relative flex-1">
+            <Search
+              size={20}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+
+            <input
+              type="text"
+              value={search}
+              onChange={(e) =>
+                setSearch(e.target.value)
+              }
+              placeholder="Search booking, room or guest..."
+              className="w-full rounded-xl border border-gray-300 py-3 pl-10 pr-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            onChange={(e) =>
+              setStatusFilter(e.target.value)
+            }
+            className="rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="RESERVED">Reserved</option>
-            <option value="CHECKED_IN">Checked In</option>
-            <option value="CHECKED_OUT">Checked Out</option>
-            <option value="CANCELLED">Cancelled</option>
+            <option value="ALL">
+              All Statuses
+            </option>
+
+            <option value="RESERVED">
+              Reserved
+            </option>
+
+            <option value="CONFIRMED">
+              Confirmed
+            </option>
+
+            <option value="CHECKED_IN">
+              Checked In
+            </option>
+
+            <option value="CHECKED_OUT">
+              Checked Out
+            </option>
+
+            <option value="CANCELLED">
+              Cancelled
+            </option>
           </select>
+
+          <button
+            onClick={fetchAllData}
+            className="flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-3 text-gray-700 hover:bg-gray-50"
+          >
+            <RefreshCw size={18} />
+            Refresh
+          </button>
         </div>
       </div>
 
-      {/* Bookings Card Grid */}
-      {loading ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-white rounded-2xl border border-slate-200/80">
-          <Loader2 size={32} className="animate-spin text-blue-600" />
-          <p className="text-xs font-medium text-slate-500 mt-3">Loading reservation stays...</p>
-        </div>
-      ) : filteredBookings.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-white rounded-2xl border border-slate-200/80 text-center">
-          <CalendarDays size={40} className="text-slate-300" />
-          <h3 className="font-bold text-slate-800 text-sm mt-3">No bookings found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mt-1">There are no reservation stays matching your active filter criteria.</p>
+      {/* =====================================================
+          BOOKINGS
+      ====================================================== */}
+
+      {filteredBookings.length === 0 ? (
+        <div className="rounded-2xl border bg-white p-10 text-center shadow-sm">
+          <CalendarDays className="mx-auto mb-3 h-12 w-12 text-gray-300" />
+
+          <h3 className="text-lg font-semibold text-gray-800">
+            No bookings found
+          </h3>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Create a new reservation to get started.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid gap-4">
           {filteredBookings.map((booking) => {
-            const room = rooms.find((r) => r.id === booking.roomId)
-            const links = bookingGuests[booking.id] || []
-            const mainGLink = links.find((l) => l.guestType === 'MAIN')
-            const mainG = guests.find((g) => g.id === mainGLink?.guestId)
+            const room = getRoom(booking.roomId)
+
+            const guestNames =
+              getBookingGuestNames(booking.id)
 
             return (
-              <div 
+              <div
                 key={booking.id}
-                className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 hover:shadow-md transition flex flex-col justify-between"
+                className="rounded-2xl border bg-white p-5 shadow-sm"
               >
-                <div>
-                  <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Booking No</span>
-                      <h3 className="text-base font-extrabold text-slate-900">{booking.bookingNo}</h3>
-                    </div>
-                    {getStatusBadge(booking.status)}
-                  </div>
+                {/* TOP */}
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-bold text-gray-900">
+                        {booking.bookingNo}
+                      </h3>
 
-                  <div className="py-4 space-y-3">
-                    {/* Room */}
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                        <BedDouble size={16} />
-                      </div>
-                      <div>
-                        <p className="text-xs text-slate-400 font-medium">Room Allocated</p>
-                        <p className="text-xs font-bold text-slate-800">
-                          {room ? `Room ${room.roomNumber} • ${room.type || 'Standard'}` : 'Unassigned'}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Main Guest */}
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
-                          <Users size={16} />
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-400 font-medium">Main Guest</p>
-                          <p className="text-xs font-bold text-slate-800">{mainG ? mainG.name : 'Not assigned'}</p>
-                        </div>
-                      </div>
-                      <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                        {booking.numberOfGuests || 1} Guests
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(
+                          booking.status
+                        )}`}
+                      >
+                        {booking.status}
                       </span>
                     </div>
 
-                    {/* Dates */}
-                    <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
-                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase">Check-In</span>
-                        <p className="font-semibold text-slate-800 mt-0.5">
-                          {booking.checkIn ? new Date(booking.checkIn).toLocaleDateString() : 'N/A'}
-                        </p>
-                      </div>
-                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase">Check-Out</span>
-                        <p className="font-semibold text-slate-800 mt-0.5">
-                          {booking.checkOut ? new Date(booking.checkOut).toLocaleDateString() : 'N/A'}
-                        </p>
-                      </div>
+                    <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
+                      <BedDouble size={16} />
+
+                      <span>
+                        Room{' '}
+                        {room?.roomNumber || '-'}{' '}
+                        {room?.type
+                          ? `(${room.type})`
+                          : ''}
+                      </span>
                     </div>
+                  </div>
+
+                  {/* ACTIONS */}
+                  <div className="flex flex-wrap gap-2">
+                    {(booking.status ===
+                      'RESERVED' ||
+                      booking.status ===
+                        'CONFIRMED') && (
+                      <button
+                        onClick={() =>
+                          handleCheckIn(booking)
+                        }
+                        className="flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                      >
+                        <LogIn size={16} />
+                        Check In
+                      </button>
+                    )}
+
+                    {booking.status ===
+                      'CHECKED_IN' && (
+                      <button
+                        onClick={() =>
+                          handleCheckOut(booking)
+                        }
+                        className="flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                      >
+                        <LogOut size={16} />
+                        Check Out
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() =>
+                        handleEditBooking(booking)
+                      }
+                      className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                      <Pencil size={16} />
+                      Edit
+                    </button>
+
+                    {isOwner && (
+                      <button
+                        onClick={() =>
+                          handleDeleteBooking(
+                            booking
+                          )
+                        }
+                        className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 size={16} />
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleEditBooking(booking)}
-                      className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition"
-                      title="Edit Stay"
-                    >
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteBooking(booking.id)}
-                      className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
-                      title="Delete Stay"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                {/* DETAILS */}
+                <div className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-gray-400">
+                      Check In
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-gray-800">
+                      {formatDateTime(
+                        booking.checkIn
+                      )}
+                    </p>
                   </div>
 
-                  {booking.status === 'RESERVED' && (
-                    <button
-                      onClick={() => handleEditBooking(booking)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold text-xs border border-emerald-200 transition"
-                    >
-                      <LogIn size={14} /> Process Stay
-                    </button>
-                  )}
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-gray-400">
+                      Check Out
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-gray-800">
+                      {formatDateTime(
+                        booking.checkOut
+                      )}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-gray-400">
+                      Guests
+                    </p>
+
+                    <p className="mt-1 flex items-center gap-1 text-sm font-medium text-gray-800">
+                      <Users size={16} />
+
+                      {booking.numberOfGuests}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-gray-400">
+                      Guest Names
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-gray-800">
+                      {guestNames.length > 0
+                        ? guestNames.join(', ')
+                        : 'No guests linked'}
+                    </p>
+                  </div>
                 </div>
               </div>
             )
@@ -566,323 +1267,514 @@ function Bookings() {
         </div>
       )}
 
-      {/* Booking Modal Form */}
-      {showForm && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-100 my-8">
-            <div className="px-6 py-5 bg-slate-900 text-white flex items-center justify-between">
+      {/* =====================================================
+          BOOKING MODAL
+      ====================================================== */}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
+          <div className="max-h-[95vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            {/* MODAL HEADER */}
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-4">
               <div>
-                <h3 className="font-bold text-lg">{editingBooking ? 'Edit Reservation' : 'New Reservation'}</h3>
-                <p className="text-xs text-slate-400">{formData.bookingNo}</p>
-              </div>
-              <button onClick={() => setShowForm(false)} className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">
-                <X size={20} />
-              </button>
-            </div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  {editingBooking
+                    ? 'Edit Reservation'
+                    : 'New Reservation'}
+                </h2>
 
-            <form onSubmit={handleSubmitBooking} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-              {error && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
-                  <AlertCircle size={16} /> {error}
-                </div>
-              )}
-
-              {/* Main Guest Picker */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Main Guest *</label>
-                {mainGuest ? (
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-blue-50 border border-blue-200">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
-                        {mainGuest.name.charAt(0)}
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-800">{mainGuest.name}</p>
-                        <p className="text-[11px] text-slate-500">NIC: {mainGuest.nic || 'N/A'} • {mainGuest.telephone || 'No Phone'}</p>
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => setMainGuest(null)} className="text-xs text-rose-600 font-semibold hover:underline">
-                      Change
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGuestSelectionMode('main')
-                        setShowGuestSearch(true)
-                      }}
-                      className="flex-1 py-3 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 text-slate-600 text-xs font-semibold flex items-center justify-center gap-2 transition"
-                    >
-                      <Search size={16} /> Select Main Guest
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGuestSelectionMode('main')
-                        setShowNewGuestForm(true)
-                      }}
-                      className="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition"
-                    >
-                      <UserPlus size={16} /> Add New
-                    </button>
-                  </div>
-                )}
+                <p className="text-sm text-gray-500">
+                  Add room, guest and stay information.
+                </p>
               </div>
 
-              {/* Room & Guests */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Room *</label>
-                  <select
-                    value={formData.roomId}
-                    onChange={(e) => setFormData({ ...formData, roomId: e.target.value })}
-                    required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">Select Room</option>
-                    {rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        Room {r.roomNumber} ({r.type || 'Standard'}) - LKR {r.price}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Number of Guests</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={formData.numberOfGuests}
-                    onChange={(e) => setFormData({ ...formData, numberOfGuests: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Checkin & Checkout Dates */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Check-In Date *</label>
-                  <input
-                    type="datetime-local"
-                    value={formData.checkIn}
-                    onChange={(e) => setFormData({ ...formData, checkIn: e.target.value })}
-                    required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Check-Out Date</label>
-                  <input
-                    type="datetime-local"
-                    value={formData.checkOut}
-                    onChange={(e) => setFormData({ ...formData, checkOut: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Status */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Booking Status</label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="RESERVED">Reserved</option>
-                  <option value="CHECKED_IN">Checked In</option>
-                  <option value="CHECKED_OUT">Checked Out</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </select>
-              </div>
-
-              {/* Form Buttons */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowForm(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md shadow-blue-600/20 flex items-center gap-2"
-                >
-                  {saving ? <Loader2 size={16} className="animate-spin" /> : 'Save Booking'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Guest Search Modal */}
-      {showGuestSearch && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-base">Select Registered Guest</h3>
-              <button onClick={() => setShowGuestSearch(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={guestSearch}
-                onChange={(e) => setGuestSearch(e.target.value)}
-                placeholder="Search guest name or NIC..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div className="max-h-60 overflow-y-auto space-y-2">
-              {guests
-                .filter((g) => g.name?.toLowerCase().includes(guestSearch.toLowerCase()) || g.nic?.toLowerCase().includes(guestSearch.toLowerCase()))
-                .map((g) => (
-                  <div
-                    key={g.id}
-                    onClick={() => handleSelectGuest(g)}
-                    className="p-3 rounded-xl border border-slate-100 hover:border-blue-400 hover:bg-blue-50/50 transition cursor-pointer flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">{g.name}</p>
-                      <p className="text-[11px] text-slate-500">NIC: {g.nic || 'N/A'} • {g.telephone || 'No Phone'}</p>
-                    </div>
-                    <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">Select</span>
-                  </div>
-                ))}
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-500">Not in the directory?</span>
               <button
-                type="button"
                 onClick={() => {
-                  setShowGuestSearch(false)
-                  setShowNewGuestForm(true)
+                  setShowModal(false)
+                  resetForm()
                 }}
-                className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"
+                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
               >
-                <UserPlus size={14} /> Register New Guest
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* New Guest Registration Modal */}
-      {showNewGuestForm && (
-        <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100">
-            <div className="px-6 py-5 bg-slate-900 text-white flex items-center justify-between">
-              <h3 className="font-bold text-base">Register & Assign New Guest</h3>
-              <button onClick={() => setShowNewGuestForm(false)} className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">
-                <X size={18} />
+                <X size={22} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateNewGuest} className="p-6 space-y-4">
+            {/* MODAL BODY */}
+            <form
+              onSubmit={handleSaveBooking}
+              className="space-y-6 p-5"
+            >
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                   {error}
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Guest Full Name *</label>
-                <input
-                  type="text"
-                  value={newGuestData.name}
-                  onChange={(e) => setNewGuestData({ ...newGuestData, name: e.target.value })}
-                  placeholder="e.g. Jane Doe"
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+              {/* =========================
+                  BOOKING INFORMATION
+              ========================== */}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">NIC / Passport</label>
+              <section>
+                <h3 className="mb-4 text-base font-bold text-gray-900">
+                  Booking Information
+                </h3>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  {/* Booking Number */}
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                      Booking No
+                    </label>
+
+                    <input
+                      type="text"
+                      name="bookingNo"
+                      value={form.bookingNo}
+                      onChange={handleFormChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </div>
+
+                  {/* ROOM */}
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                      Room *
+                    </label>
+
+                    <select
+                      name="roomId"
+                      value={form.roomId}
+                      onChange={handleFormChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    >
+                      <option value="">
+                        Select Room
+                      </option>
+
+                      {selectableRooms.map(
+                        (room) => (
+                          <option
+                            key={room.id}
+                            value={room.id}
+                          >
+                            Room {room.roomNumber}{' '}
+                            ({room.type}) - LKR{' '}
+                            {Number(
+                              room.price || 0
+                            ).toLocaleString()}
+                          </option>
+                        )
+                      )}
+                    </select>
+
+                    {selectableRooms.length ===
+                      0 && (
+                      <p className="mt-2 text-xs text-red-500">
+                        No available rooms at the moment.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* CHECK IN */}
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                      Check-In *
+                    </label>
+
+                    <input
+                      type="datetime-local"
+                      name="checkIn"
+                      value={form.checkIn}
+                      onChange={handleFormChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </div>
+
+                  {/* CHECK OUT */}
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                      Check-Out *
+                    </label>
+
+                    <input
+                      type="datetime-local"
+                      name="checkOut"
+                      value={form.checkOut}
+                      onChange={handleFormChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </div>
+
+                  {/* NUMBER OF GUESTS */}
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                      Number of Guests *
+                    </label>
+
+                    <input
+                      type="number"
+                      name="numberOfGuests"
+                      min="1"
+                      max="20"
+                      value={form.numberOfGuests}
+                      onChange={handleFormChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+
+                    <p className="mt-1 text-xs text-gray-500">
+                      Selected guests:{' '}
+                      {1 +
+                        additionalGuests.length}
+                    </p>
+                  </div>
+
+                  {/* STATUS */}
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">
+                      Status
+                    </label>
+
+                    <select
+                      name="status"
+                      value={form.status}
+                      onChange={handleFormChange}
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    >
+                      <option value="RESERVED">
+                        Reserved
+                      </option>
+
+                      <option value="CONFIRMED">
+                        Confirmed
+                      </option>
+
+                      <option value="CANCELLED">
+                        Cancelled
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              {/* =========================
+                  MAIN GUEST
+              ========================== */}
+
+              <section className="rounded-2xl border bg-gray-50 p-4">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-gray-900">
+                      Main Guest
+                    </h3>
+
+                    <p className="text-xs text-gray-500">
+                      The primary customer for this booking.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openNewGuestModal('main')
+                    }
+                    className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  >
+                    <UserPlus size={16} />
+                    New Guest
+                  </button>
+                </div>
+
+                {mainGuest ? (
+                  <div className="rounded-xl border bg-white p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-bold text-gray-900">
+                          {mainGuest.name}
+                        </p>
+
+                        <div className="mt-1 flex flex-wrap gap-3 text-xs text-gray-500">
+                          {mainGuest.nic && (
+                            <span>
+                              NIC: {mainGuest.nic}
+                            </span>
+                          )}
+
+                          {mainGuest.telephone && (
+                            <span className="flex items-center gap-1">
+                              <Phone size={13} />
+                              {mainGuest.telephone}
+                            </span>
+                          )}
+
+                          {mainGuest.vehicleNo && (
+                            <span className="flex items-center gap-1">
+                              <Car size={13} />
+                              {mainGuest.vehicleNo}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMainGuest(null)
+                        }
+                        className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="relative">
+                      <Search
+                        size={18}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                      />
+
+                      <input
+                        type="text"
+                        value={guestSearch}
+                        onChange={(e) =>
+                          setGuestSearch(
+                            e.target.value
+                          )
+                        }
+                        placeholder="Search by name, NIC, telephone or vehicle..."
+                        className="w-full rounded-xl border border-gray-300 bg-white py-3 pl-10 pr-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      />
+                    </div>
+
+                    {guestSearch && (
+                      <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border bg-white">
+                        {filteredGuests.length ===
+                        0 ? (
+                          <div className="p-4 text-sm text-gray-500">
+                            No guest found.
+                          </div>
+                        ) : (
+                          filteredGuests.map(
+                            (guest) => (
+                              <button
+                                type="button"
+                                key={guest.id}
+                                onClick={() =>
+                                  handleSelectMainGuest(
+                                    guest
+                                  )
+                                }
+                                className="block w-full border-b px-4 py-3 text-left last:border-b-0 hover:bg-blue-50"
+                              >
+                                <p className="font-semibold text-gray-800">
+                                  {guest.name}
+                                </p>
+
+                                <p className="text-xs text-gray-500">
+                                  {guest.nic ||
+                                    'No NIC'}{' '}
+                                  •{' '}
+                                  {guest.telephone ||
+                                    'No telephone'}
+                                </p>
+                              </button>
+                            )
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {/* =========================
+                  ADDITIONAL GUESTS
+              ========================== */}
+
+              <section className="rounded-2xl border bg-gray-50 p-4">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-gray-900">
+                      Additional Guests
+                    </h3>
+
+                    <p className="text-xs text-gray-500">
+                      Add other guests staying in the same room.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openNewGuestModal(
+                        'additional'
+                      )
+                    }
+                    className="flex items-center gap-2 rounded-lg bg-gray-800 px-3 py-2 text-sm font-semibold text-white hover:bg-gray-900"
+                  >
+                    <UserPlus size={16} />
+                    New Guest
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
                   <input
                     type="text"
-                    value={newGuestData.nic}
-                    onChange={(e) => setNewGuestData({ ...newGuestData, nic: e.target.value })}
-                    placeholder="e.g. 199384756V"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
+                    value={guestSearch}
+                    onChange={(e) =>
+                      setGuestSearch(
+                        e.target.value
+                      )
+                    }
+                    placeholder="Search guest to add..."
+                    className="w-full rounded-xl border border-gray-300 bg-white py-3 pl-10 pr-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Telephone</label>
-                  <input
-                    type="text"
-                    value={newGuestData.telephone}
-                    onChange={(e) => setNewGuestData({ ...newGuestData, telephone: e.target.value })}
-                    placeholder="e.g. 0771234567"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
+                {guestSearch && (
+                  <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border bg-white">
+                    {filteredGuests.length ===
+                    0 ? (
+                      <div className="p-4 text-sm text-gray-500">
+                        No guest found.
+                      </div>
+                    ) : (
+                      filteredGuests.map(
+                        (guest) => (
+                          <button
+                            type="button"
+                            key={guest.id}
+                            onClick={() =>
+                              handleSelectAdditionalGuest(
+                                guest
+                              )
+                            }
+                            className="block w-full border-b px-4 py-3 text-left last:border-b-0 hover:bg-blue-50"
+                          >
+                            <p className="font-semibold text-gray-800">
+                              {guest.name}
+                            </p>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Address</label>
-                <input
-                  type="text"
-                  value={newGuestData.address}
-                  onChange={(e) => setNewGuestData({ ...newGuestData, address: e.target.value })}
-                  placeholder="e.g. Colombo, Sri Lanka"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+                            <p className="text-xs text-gray-500">
+                              {guest.nic ||
+                                'No NIC'}{' '}
+                              •{' '}
+                              {guest.telephone ||
+                                'No telephone'}
+                            </p>
+                          </button>
+                        )
+                      )
+                    )}
+                  </div>
+                )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Company</label>
-                  <input
-                    type="text"
-                    value={newGuestData.companyName}
-                    onChange={(e) => setNewGuestData({ ...newGuestData, companyName: e.target.value })}
-                    placeholder="Company name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+                {/* SELECTED ADDITIONAL GUESTS */}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Vehicle No</label>
-                  <input
-                    type="text"
-                    value={newGuestData.vehicleNo}
-                    onChange={(e) => setNewGuestData({ ...newGuestData, vehicleNo: e.target.value })}
-                    placeholder="e.g. WP CAA-1234"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
+                {additionalGuests.length >
+                  0 && (
+                  <div className="mt-4 space-y-2">
+                    {additionalGuests.map(
+                      (guest, index) => (
+                        <div
+                          key={guest.id}
+                          className="flex items-center justify-between rounded-xl border bg-white p-3"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                              {index + 1}
+                            </div>
 
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                            <div>
+                              <p className="font-semibold text-gray-800">
+                                {guest.name}
+                              </p>
+
+                              <p className="text-xs text-gray-500">
+                                {guest.nic ||
+                                  'No NIC'}{' '}
+                                •{' '}
+                                {guest.telephone ||
+                                  'No telephone'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              removeAdditionalGuest(
+                                guest.id
+                              )
+                            }
+                            className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+
+                {additionalGuests.length ===
+                  0 && (
+                  <p className="mt-3 text-center text-sm text-gray-400">
+                    No additional guests added.
+                  </p>
+                )}
+              </section>
+
+              {/* =========================
+                  FOOTER
+              ========================== */}
+
+              <div className="flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setShowNewGuestForm(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={() => {
+                    setShowModal(false)
+                    resetForm()
+                  }}
+                  className="rounded-xl border border-gray-300 px-5 py-3 font-semibold text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
                 </button>
+
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md shadow-blue-600/20 flex items-center gap-2"
+                  disabled={saving}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <UserPlus size={16} /> Save & Assign Guest
+                  {saving ? (
+                    <>
+                      <RefreshCw
+                        size={18}
+                        className="animate-spin"
+                      />
+
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard size={18} />
+
+                      {editingBooking
+                        ? 'Update Reservation'
+                        : 'Create Reservation'}
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -890,6 +1782,169 @@ function Bookings() {
         </div>
       )}
 
+      {/* =====================================================
+          NEW GUEST MODAL
+      ====================================================== */}
+
+      {showGuestModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3">
+          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
+            {/* HEADER */}
+
+            <div className="flex items-center justify-between border-b px-5 py-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Add New Guest
+                </h2>
+
+                <p className="text-sm text-gray-500">
+                  Create a guest profile.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setShowGuestModal(false)
+                }
+                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            {/* FORM */}
+
+            <form
+              onSubmit={handleCreateNewGuest}
+              className="space-y-4 p-5"
+            >
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* NAME */}
+
+                <div>
+                  <label className="mb-1 block text-sm font-semibold text-gray-700">
+                    Name *
+                  </label>
+
+                  <input
+                    type="text"
+                    name="name"
+                    value={newGuest.name}
+                    onChange={handleNewGuestChange}
+                    required
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {/* NIC */}
+
+                <div>
+                  <label className="mb-1 block text-sm font-semibold text-gray-700">
+                    NIC
+                  </label>
+
+                  <input
+                    type="text"
+                    name="nic"
+                    value={newGuest.nic}
+                    onChange={handleNewGuestChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {/* TELEPHONE */}
+
+                <div>
+                  <label className="mb-1 block text-sm font-semibold text-gray-700">
+                    Telephone
+                  </label>
+
+                  <input
+                    type="text"
+                    name="telephone"
+                    value={newGuest.telephone}
+                    onChange={handleNewGuestChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {/* VEHICLE */}
+
+                <div>
+                  <label className="mb-1 block text-sm font-semibold text-gray-700">
+                    Vehicle No
+                  </label>
+
+                  <input
+                    type="text"
+                    name="vehicleNo"
+                    value={newGuest.vehicleNo}
+                    onChange={handleNewGuestChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {/* COMPANY */}
+
+                <div>
+                  <label className="mb-1 block text-sm font-semibold text-gray-700">
+                    Company Name
+                  </label>
+
+                  <input
+                    type="text"
+                    name="companyName"
+                    value={newGuest.companyName}
+                    onChange={handleNewGuestChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {/* ADDRESS */}
+
+                <div>
+                  <label className="mb-1 block text-sm font-semibold text-gray-700">
+                    Address
+                  </label>
+
+                  <input
+                    type="text"
+                    name="address"
+                    value={newGuest.address}
+                    onChange={handleNewGuestChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* FOOTER */}
+
+              <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowGuestModal(false)
+                  }
+                  className="rounded-xl border border-gray-300 px-5 py-3 font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                >
+                  {saving
+                    ? 'Saving...'
+                    : 'Create Guest'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
