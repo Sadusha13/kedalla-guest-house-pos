@@ -3,6 +3,7 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.Guest;
 import com.kedalla.pos.service.GuestService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,59 +19,24 @@ public class GuestController {
         this.guestService = guestService;
     }
 
-    // GET all guests
+    // ==========================================
+    // GET ALL GUESTS
+    // OWNER + STAFF
+    // ==========================================
+
     @GetMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public List<Guest> getAllGuests() {
         return guestService.getAllGuests();
     }
 
-    // GET guest by ID
-    @GetMapping("/{id}")
-    public ResponseEntity<Guest> getGuestById(
-            @PathVariable Long id) {
+    // ==========================================
+    // SEARCH GUESTS
+    // OWNER + STAFF
+    // ==========================================
 
-        return guestService.getGuestById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    // CREATE guest
-    @PostMapping
-    public ResponseEntity<Guest> createGuest(
-            @RequestBody Guest guest) {
-
-        Guest savedGuest = guestService.createGuest(guest);
-
-        return ResponseEntity.ok(savedGuest);
-    }
-
-    // UPDATE guest
-    @PutMapping("/{id}")
-    public ResponseEntity<Guest> updateGuest(
-            @PathVariable Long id,
-            @RequestBody Guest guest) {
-
-        return guestService.updateGuest(id, guest)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    // DELETE guest
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteGuest(
-            @PathVariable Long id) {
-
-        boolean deleted = guestService.deleteGuest(id);
-
-        if (!deleted) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.noContent().build();
-    }
-
-    // SEARCH guests
     @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public List<Guest> searchGuests(
             @RequestParam String type,
             @RequestParam String value) {
@@ -94,5 +60,70 @@ public class GuestController {
             default ->
                     List.of();
         };
+    }
+
+    // ==========================================
+    // GET GUEST BY ID
+    // OWNER + STAFF
+    // ==========================================
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<Guest> getGuestById(
+            @PathVariable Long id) {
+
+        return guestService.getGuestById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ==========================================
+    // CREATE GUEST
+    // OWNER + STAFF
+    // ==========================================
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<Guest> createGuest(
+            @RequestBody Guest guest) {
+
+        Guest savedGuest = guestService.createGuest(guest);
+
+        return ResponseEntity.ok(savedGuest);
+    }
+
+    // ==========================================
+    // UPDATE GUEST
+    // OWNER + STAFF
+    // ==========================================
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
+    public ResponseEntity<Guest> updateGuest(
+            @PathVariable Long id,
+            @RequestBody Guest guest) {
+
+        return guestService.updateGuest(id, guest)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ==========================================
+    // DELETE GUEST
+    // OWNER ONLY
+    // ==========================================
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('OWNER')")
+    public ResponseEntity<Void> deleteGuest(
+            @PathVariable Long id) {
+
+        boolean deleted = guestService.deleteGuest(id);
+
+        if (!deleted) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.noContent().build();
     }
 }

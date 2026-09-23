@@ -12,36 +12,25 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
 
-
-    // ==========================================
-    // CONSTRUCTOR
-    // ==========================================
-
     public RoomService(RoomRepository roomRepository) {
-
         this.roomRepository = roomRepository;
     }
-
 
     // ==========================================
     // GET ALL ROOMS
     // ==========================================
 
     public List<Room> getAllRooms() {
-
         return roomRepository.findAll();
     }
-
 
     // ==========================================
     // GET ROOM BY ID
     // ==========================================
 
     public Optional<Room> getRoomById(Long id) {
-
         return roomRepository.findById(id);
     }
-
 
     // ==========================================
     // CREATE ROOM
@@ -49,21 +38,38 @@ public class RoomService {
 
     public Room createRoom(Room room) {
 
+        if (roomRepository.existsByRoomNumber(room.getRoomNumber())) {
+            throw new IllegalArgumentException(
+                    "Room number already exists."
+            );
+        }
+
+        if (room.getStatus() == null || room.getStatus().isBlank()) {
+            room.setStatus("AVAILABLE");
+        }
+
         return roomRepository.save(room);
     }
-
 
     // ==========================================
     // UPDATE ROOM
     // ==========================================
 
-    public Optional<Room> updateRoom(
-            Long id,
-            Room updatedRoom) {
+    public Optional<Room> updateRoom(Long id, Room updatedRoom) {
 
         return roomRepository.findById(id)
-
                 .map(room -> {
+
+                    // Check duplicate room number
+                    if (!room.getRoomNumber()
+                            .equals(updatedRoom.getRoomNumber())
+                            && roomRepository.existsByRoomNumber(
+                            updatedRoom.getRoomNumber())) {
+
+                        throw new IllegalArgumentException(
+                                "Room number already exists."
+                        );
+                    }
 
                     room.setRoomNumber(
                             updatedRoom.getRoomNumber()
@@ -81,14 +87,15 @@ public class RoomService {
                             updatedRoom.getPrice()
                     );
 
-                    room.setStatus(
-                            updatedRoom.getStatus()
-                    );
-
+                    /*
+                     * Keep the existing room status.
+                     *
+                     * Status should normally be changed
+                     * through operational workflows.
+                     */
                     return roomRepository.save(room);
                 });
     }
-
 
     // ==========================================
     // DELETE ROOM
@@ -97,7 +104,6 @@ public class RoomService {
     public boolean deleteRoom(Long id) {
 
         if (!roomRepository.existsById(id)) {
-
             return false;
         }
 
@@ -106,16 +112,13 @@ public class RoomService {
         return true;
     }
 
-
     // ==========================================
     // MARK ROOM AS AVAILABLE
     // ==========================================
 
-    public Optional<Room> markAsAvailable(
-            Long roomId) {
+    public Optional<Room> markAsAvailable(Long roomId) {
 
         return roomRepository.findById(roomId)
-
                 .map(room -> {
 
                     // Only CLEANING rooms can become AVAILABLE
@@ -127,12 +130,8 @@ public class RoomService {
                         );
                     }
 
-
-                    // Change room status
                     room.setStatus("AVAILABLE");
 
-
-                    // Save updated room
                     return roomRepository.save(room);
                 });
     }

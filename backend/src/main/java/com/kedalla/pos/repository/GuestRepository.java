@@ -10,9 +10,12 @@ public interface GuestRepository extends JpaRepository<Guest, Long> {
 
     Optional<Guest> findByNic(String nic);
 
+    boolean existsByNic(String nic);
+
     List<Guest> findByNameContainingIgnoreCase(String name);
 
     List<Guest> findByTelephoneContaining(String telephone);
 
     List<Guest> findByVehicleNoContainingIgnoreCase(String vehicleNo);
+
 }
