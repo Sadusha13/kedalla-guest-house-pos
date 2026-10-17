@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
 
@@ -50,7 +50,7 @@ function Rooms() {
   // FETCH ROOMS
   // ==========================================
 
-  const fetchRooms = async () => {
+  const fetchRooms = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
@@ -74,11 +74,11 @@ function Rooms() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     fetchRooms()
-  }, [])
+  }, [fetchRooms])
 
   // ==========================================
   // ADD ROOM

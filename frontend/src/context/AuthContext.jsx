@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import api from '../services/api'
 
 const AuthContext = createContext(null)
@@ -15,6 +15,13 @@ export function AuthProvider({ children }) {
 
   const [loading, setLoading] = useState(true)
 
+  const logout = useCallback(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    setToken(null)
+    setUser(null)
+  }, [])
+
   useEffect(() => {
     // Verify token validity on load if token exists
     if (token) {
@@ -30,7 +37,7 @@ export function AuthProvider({ children }) {
     } else {
       setLoading(false)
     }
-  }, [])
+  }, [token, logout])
 
   const login = async (username, password) => {
     try {
@@ -49,13 +56,6 @@ export function AuthProvider({ children }) {
       const errorMsg = err.response?.data?.message || 'Invalid username or password'
       return { success: false, message: errorMsg }
     }
-  }
-
-  const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    setToken(null)
-    setUser(null)
   }
 
   const isAuthenticated = () => {

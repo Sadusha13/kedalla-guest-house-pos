@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import {
-  Plus,
   Pencil,
   Trash2,
   X,
@@ -50,7 +49,7 @@ function Guests() {
   // FETCH ALL GUESTS
   // =========================
 
-  const fetchGuests = async () => {
+  const fetchGuests = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
@@ -73,14 +72,14 @@ function Guests() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   // =========================
   // SEARCH GUESTS
   // =========================
 
-  const searchGuests = async (query) => {
-    const q = query.trim()
+  const searchGuests = useCallback(async (query) => {
+    const q = query ? query.trim() : ''
 
     // If search is empty, load all guests
     if (!q) {
@@ -111,8 +110,6 @@ function Guests() {
 
             return response.data || []
           } catch (err) {
-            // A single search type failing should not
-            // stop the other search types.
             console.error(`Search error for ${type}:`, err)
             return []
           }
@@ -140,7 +137,7 @@ function Guests() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [fetchGuests])
 
   // =========================
   // INITIAL LOAD + SEARCH
@@ -152,7 +149,7 @@ function Guests() {
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [search])
+  }, [search, searchGuests])
 
   // =========================
   // ADD GUEST

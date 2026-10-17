@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -198,13 +198,15 @@ function Bookings() {
     return `${year}-${month}-${day}T${hours}:${minutes}`
   }
 
-  const getRoom = (roomId) => {
-    return rooms.find((room) => Number(room.id) === Number(roomId))
-  }
+  const getRoom = useCallback(
+    (roomId) => rooms.find((room) => Number(room.id) === Number(roomId)),
+    [rooms]
+  )
 
-  const getGuest = (guestId) => {
-    return guests.find((guest) => Number(guest.id) === Number(guestId))
-  }
+  const getGuest = useCallback(
+    (guestId) => guests.find((guest) => Number(guest.id) === Number(guestId)),
+    [guests]
+  )
 
   // =========================================================
   // AVAILABLE ROOMS
@@ -836,8 +838,8 @@ function Bookings() {
     search,
     statusFilter,
     bookingGuests,
-    rooms,
-    guests,
+    getRoom,
+    getGuest,
   ])
 
   // =========================================================

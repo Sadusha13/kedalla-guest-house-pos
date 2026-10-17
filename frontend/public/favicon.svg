@@ -1,0 +1,244 @@
+<svg
+  width="600"
+  height="600"
+  viewBox="0 0 600 600"
+  xmlns="http://www.w3.org/2000/svg"
+>
+
+  <!-- Background -->
+  <rect width="600" height="600" fill="#ffffff"/>
+
+  <!-- ========================= -->
+  <!-- SUN -->
+  <!-- ========================= -->
+
+  <circle
+    cx="390"
+    cy="155"
+    r="62"
+    fill="#F9C74F"
+  />
+
+  <!-- ========================= -->
+  <!-- PALM TREE -->
+  <!-- ========================= -->
+
+  <!-- Palm trunk -->
+  <path
+    d="M190 365
+       C175 310 180 245 220 180
+       C228 166 237 154 250 143"
+    fill="none"
+    stroke="#704214"
+    stroke-width="20"
+    stroke-linecap="round"
+  />
+
+  <!-- Palm leaves -->
+  <g
+    fill="#16803C"
+    stroke="#0B5E2A"
+    stroke-width="2"
+  >
+
+    <path d="M245 150 C190 130 145 140 110 165 C155 165 195 170 245 158Z"/>
+
+    <path d="M245 150 C185 95 145 82 110 90 C150 120 185 140 245 158Z"/>
+
+    <path d="M245 150 C220 88 225 55 245 30 C265 78 265 115 252 155Z"/>
+
+    <path d="M250 155 C275 92 315 65 350 60 C325 105 295 135 250 162Z"/>
+
+    <path d="M250 160 C315 120 365 120 395 138 C350 158 305 168 250 165Z"/>
+
+    <path d="M248 165 C315 170 350 195 365 225 C315 210 280 190 248 172Z"/>
+
+    <path d="M242 160 C205 205 175 225 140 225 C170 190 200 170 242 155Z"/>
+
+  </g>
+
+  <!-- ========================= -->
+  <!-- HOUSE -->
+  <!-- ========================= -->
+
+  <!-- House body -->
+  <path
+    d="M275 250
+       L275 365
+       L475 365
+       L475 250
+       Z"
+    fill="#FFFFFF"
+    stroke="#0B4F8A"
+    stroke-width="8"
+    stroke-linejoin="round"
+  />
+
+  <!-- Roof -->
+  <path
+    d="M245 260
+       L375 150
+       L505 260"
+    fill="#FFFFFF"
+    stroke="#0B4F8A"
+    stroke-width="14"
+    stroke-linejoin="round"
+  />
+
+  <!-- Roof inner blue -->
+  <path
+    d="M270 255
+       L375 170
+       L480 255"
+    fill="none"
+    stroke="#1267A8"
+    stroke-width="9"
+    stroke-linejoin="round"
+  />
+
+  <!-- Door -->
+  <rect
+    x="350"
+    y="285"
+    width="48"
+    height="80"
+    rx="3"
+    fill="#0B4F8A"
+  />
+
+  <!-- Door handle -->
+  <circle
+    cx="388"
+    cy="327"
+    r="4"
+    fill="#F9C74F"
+  />
+
+  <!-- Window -->
+  <rect
+    x="405"
+    y="270"
+    width="42"
+    height="42"
+    fill="#0B4F8A"
+  />
+
+  <!-- Window cross -->
+  <path
+    d="M426 270 V312 M405 291 H447"
+    stroke="#FFFFFF"
+    stroke-width="4"
+  />
+
+  <!-- ========================= -->
+  <!-- BIRDS -->
+  <!-- ========================= -->
+
+  <path
+    d="M455 145 Q470 130 485 145 Q500 130 515 145"
+    fill="none"
+    stroke="#0B4F8A"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <path
+    d="M475 180 Q490 165 505 180 Q520 165 535 180"
+    fill="none"
+    stroke="#0B4F8A"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <!-- ========================= -->
+  <!-- WATER WAVES -->
+  <!-- ========================= -->
+
+  <path
+    d="M80 375
+       C160 340 225 395 305 370
+       C385 345 450 345 520 375"
+    fill="none"
+    stroke="#0868B5"
+    stroke-width="24"
+    stroke-linecap="round"
+  />
+
+  <path
+    d="M105 405
+       C190 375 250 425 330 400
+       C405 377 460 385 520 410"
+    fill="none"
+    stroke="#16A9DF"
+    stroke-width="18"
+    stroke-linecap="round"
+  />
+
+  <!-- ========================= -->
+  <!-- BRAND NAME -->
+  <!-- ========================= -->
+
+  <text
+    x="300"
+    y="470"
+    text-anchor="middle"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="72"
+    font-weight="bold"
+    fill="#0B3F70"
+  >
+    Kedalla
+  </text>
+
+  <!-- ========================= -->
+  <!-- SINHALA NAME -->
+  <!-- ========================= -->
+
+  <line
+    x1="90"
+    y1="495"
+    x2="205"
+    y2="495"
+    stroke="#16A9DF"
+    stroke-width="4"
+  />
+
+  <text
+    x="300"
+    y="510"
+    text-anchor="middle"
+    font-family="Noto Sans Sinhala, sans-serif"
+    font-size="30"
+    font-weight="600"
+    fill="#0B4F8A"
+  >
+    (කැදැල්ල)
+  </text>
+
+  <line
+    x1="395"
+    y1="495"
+    x2="510"
+    y2="495"
+    stroke="#16A9DF"
+    stroke-width="4"
+  />
+
+  <!-- ========================= -->
+  <!-- FAMILY RESORT -->
+  <!-- ========================= -->
+
+  <text
+    x="300"
+    y="555"
+    text-anchor="middle"
+    font-family="Arial, sans-serif"
+    font-size="30"
+    font-weight="600"
+    letter-spacing="9"
+    fill="#0B4F8A"
+  >
+    FAMILY RESORT
+  </text>
+
+</svg>

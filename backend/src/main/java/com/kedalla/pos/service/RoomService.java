@@ -1,6 +1,7 @@
 package com.kedalla.pos.service;
 
 import com.kedalla.pos.entity.Room;
+import com.kedalla.pos.repository.BookingRepository;
 import com.kedalla.pos.repository.RoomRepository;
 import org.springframework.stereotype.Service;
 
@@ -11,9 +12,11 @@ import java.util.Optional;
 public class RoomService {
 
     private final RoomRepository roomRepository;
+    private final BookingRepository bookingRepository;
 
-    public RoomService(RoomRepository roomRepository) {
+    public RoomService(RoomRepository roomRepository, BookingRepository bookingRepository) {
         this.roomRepository = roomRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     // ==========================================
@@ -87,12 +90,11 @@ public class RoomService {
                             updatedRoom.getPrice()
                     );
 
-                    /*
-                     * Keep the existing room status.
-                     *
-                     * Status should normally be changed
-                     * through operational workflows.
-                     */
+                    if (updatedRoom.getStatus() != null
+                            && !updatedRoom.getStatus().isBlank()) {
+                        room.setStatus(updatedRoom.getStatus());
+                    }
+
                     return roomRepository.save(room);
                 });
     }
@@ -102,13 +104,30 @@ public class RoomService {
     // ==========================================
 
     public boolean deleteRoom(Long id) {
-
-        if (!roomRepository.existsById(id)) {
+        Optional<Room> roomOpt = roomRepository.findById(id);
+        if (roomOpt.isEmpty()) {
             return false;
         }
 
-        roomRepository.deleteById(id);
+        Room room = roomOpt.get();
+        if ("OCCUPIED".equalsIgnoreCase(room.getStatus()) || "RESERVED".equalsIgnoreCase(room.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Cannot delete Room " + room.getRoomNumber() + " because its current status is " + room.getStatus() + "."
+            );
+        }
 
+        boolean hasActiveBookings = bookingRepository.findAll().stream()
+                .anyMatch(b -> b.getRoomId() != null && b.getRoomId().equals(id)
+                        && !"CHECKED_OUT".equalsIgnoreCase(b.getStatus())
+                        && !"CANCELLED".equalsIgnoreCase(b.getStatus()));
+
+        if (hasActiveBookings) {
+            throw new IllegalArgumentException(
+                    "Cannot delete Room " + room.getRoomNumber() + " because it has upcoming or active reservations."
+            );
+        }
+
+        roomRepository.deleteById(id);
         return true;
     }
 

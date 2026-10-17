@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import api from '../services/api'
 import {
   LogIn,
@@ -8,9 +8,7 @@ import {
   Search,
   CheckCircle2,
   AlertCircle,
-  Loader2,
-  CalendarDays,
-  Clock
+  Loader2
 } from 'lucide-react'
 
 const BOOKING_API = '/api/bookings'
@@ -25,7 +23,7 @@ function CheckIn() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
@@ -41,11 +39,11 @@ function CheckIn() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [loadData])
 
   const handleCheckIn = async (bookingId) => {
     try {

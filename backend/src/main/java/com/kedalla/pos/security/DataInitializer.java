@@ -39,7 +39,7 @@ public class DataInitializer implements CommandLineRunner {
         owner.setUsername("owner");
 
         owner.setPassword(
-                passwordEncoder.encode("Owner@123")
+            passwordEncoder.encode("owner123")
         );
 
         owner.setRole("OWNER");

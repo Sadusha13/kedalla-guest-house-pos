@@ -87,9 +87,26 @@ public class BookingService {
             );
         }
 
+        Room room = roomRepository.findById(booking.getRoomId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Room not found."
+                ));
 
-        // Save booking
-        return bookingRepository.save(booking);
+        if (!"AVAILABLE".equalsIgnoreCase(room.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Only AVAILABLE rooms can be reserved."
+            );
+        }
+
+        if (booking.getStatus() == null || booking.getStatus().isBlank()) {
+            booking.setStatus("RESERVED");
+        }
+
+        Booking savedBooking = bookingRepository.save(booking);
+        room.setStatus("RESERVED");
+        roomRepository.save(room);
+
+        return savedBooking;
     }
 
 
@@ -103,6 +120,8 @@ public class BookingService {
         return bookingRepository.findById(id)
 
                 .map(booking -> {
+
+                                        Long previousRoomId = booking.getRoomId();
 
                     // Check duplicate booking number
                     Optional<Booking> duplicateBooking =
@@ -177,8 +196,19 @@ public class BookingService {
                     );
 
 
-                    // Save updated booking
-                    return bookingRepository.save(booking);
+                                        Booking savedBooking = bookingRepository.save(booking);
+
+                                        if (!previousRoomId.equals(updatedBooking.getRoomId())) {
+                                                roomRepository.findById(previousRoomId)
+                                                                .filter(room -> "RESERVED".equalsIgnoreCase(room.getStatus()))
+                                                                .ifPresent(room -> {
+                                                                        room.setStatus("AVAILABLE");
+                                                                        roomRepository.save(room);
+                                                                });
+                                        }
+
+                                        updateRoomStatusForBooking(updatedBooking);
+                                        return savedBooking;
                 });
     }
 
@@ -189,15 +219,36 @@ public class BookingService {
 
     public boolean deleteBooking(Long id) {
 
-        if (!bookingRepository.existsById(id)) {
+                Optional<Booking> booking = bookingRepository.findById(id);
+
+                if (booking.isEmpty()) {
 
             return false;
         }
+
+                if ("RESERVED".equalsIgnoreCase(booking.get().getStatus())) {
+                        roomRepository.findById(booking.get().getRoomId())
+                                        .filter(room -> "RESERVED".equalsIgnoreCase(room.getStatus()))
+                                        .ifPresent(room -> {
+                                                room.setStatus("AVAILABLE");
+                                                roomRepository.save(room);
+                                        });
+                }
 
         bookingRepository.deleteById(id);
 
         return true;
     }
+
+        private void updateRoomStatusForBooking(Booking booking) {
+                roomRepository.findById(booking.getRoomId())
+                                .ifPresent(room -> {
+                                        if ("RESERVED".equalsIgnoreCase(booking.getStatus())) {
+                                                room.setStatus("RESERVED");
+                                                roomRepository.save(room);
+                                        }
+                                });
+        }
 
 
    

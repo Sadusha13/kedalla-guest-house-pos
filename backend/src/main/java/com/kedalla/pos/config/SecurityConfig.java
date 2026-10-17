@@ -134,7 +134,8 @@ public class SecurityConfig {
 
                 .requestMatchers(
                     "/api/auth/**",
-                    "/api/health"
+                    "/api/health",
+                    "/error"
                 ).permitAll()
 
 
@@ -286,10 +287,13 @@ public class SecurityConfig {
         CorsConfiguration configuration =
             new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
+        configuration.setAllowedOriginPatterns(
             List.of(
-                "http://localhost:5173",
-                "http://localhost:3000"
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "http://192.168.*.*:*",
+                "http://10.*.*.*:*",
+                "*"
             )
         );
 

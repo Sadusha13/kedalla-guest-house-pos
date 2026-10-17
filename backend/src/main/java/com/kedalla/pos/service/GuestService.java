@@ -1,6 +1,9 @@
 package com.kedalla.pos.service;
 
+import com.kedalla.pos.entity.BookingGuest;
 import com.kedalla.pos.entity.Guest;
+import com.kedalla.pos.repository.BookingGuestRepository;
+import com.kedalla.pos.repository.BookingRepository;
 import com.kedalla.pos.repository.GuestRepository;
 import org.springframework.stereotype.Service;
 
@@ -11,9 +14,16 @@ import java.util.Optional;
 public class GuestService {
 
     private final GuestRepository guestRepository;
+    private final BookingGuestRepository bookingGuestRepository;
+    private final BookingRepository bookingRepository;
 
-    public GuestService(GuestRepository guestRepository) {
+    public GuestService(
+            GuestRepository guestRepository,
+            BookingGuestRepository bookingGuestRepository,
+            BookingRepository bookingRepository) {
         this.guestRepository = guestRepository;
+        this.bookingGuestRepository = bookingGuestRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     // ==========================================
@@ -155,13 +165,30 @@ public class GuestService {
     // ==========================================
 
     public boolean deleteGuest(Long id) {
-
         if (!guestRepository.existsById(id)) {
             return false;
         }
 
-        guestRepository.deleteById(id);
+        List<BookingGuest> guestLinks = bookingGuestRepository.findByGuestId(id);
+        boolean hasActiveBooking = guestLinks.stream()
+                .map(BookingGuest::getBookingId)
+                .map(bookingRepository::findById)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .anyMatch(b -> !"CHECKED_OUT".equalsIgnoreCase(b.getStatus())
+                        && !"CANCELLED".equalsIgnoreCase(b.getStatus()));
 
+        if (hasActiveBooking) {
+            throw new IllegalArgumentException(
+                    "Cannot delete guest with active or upcoming reservations."
+            );
+        }
+
+        if (!guestLinks.isEmpty()) {
+            bookingGuestRepository.deleteAll(guestLinks);
+        }
+
+        guestRepository.deleteById(id);
         return true;
     }
 

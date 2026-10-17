@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
@@ -29,18 +29,19 @@ function Dashboard() {
 
   const [loading, setLoading] = useState(true)
   const [operational, setOperational] = useState({
-    totalRooms: 5,
-    availableRooms: 3,
-    occupiedRooms: 1,
-    cleaningRooms: 1,
+    totalRooms: 0,
+    availableRooms: 0,
+    reservedRooms: 0,
+    occupiedRooms: 0,
+    cleaningRooms: 0,
     maintenanceRooms: 0,
-    todayBookings: 2,
-    todayCheckIns: 1,
+    todayBookings: 0,
+    todayCheckIns: 0,
     todayCheckOuts: 0,
   })
   const [financial, setFinancial] = useState(null)
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     setLoading(true)
     try {
       const operationalResponse = await api.get('/api/dashboard/operational').catch(() => null)
@@ -59,14 +60,15 @@ function Dashboard() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isOwner])
 
   useEffect(() => {
     loadDashboardData()
-  }, [user])
+  }, [loadDashboardData])
 
   const totalRooms = operational.totalRooms || 0
   const availableRooms = operational.availableRooms || 0
+  const reservedRooms = operational.reservedRooms || 0
   const occupiedRooms = operational.occupiedRooms || 0
   const cleaningRooms = operational.cleaningRooms || 0
   const maintenanceRooms = operational.maintenanceRooms || 0
@@ -74,6 +76,7 @@ function Dashboard() {
 
   const roomStatuses = [
     { label: 'Available', value: availableRooms, detail: 'Ready to sell', color: 'text-emerald-600', icon: CheckCircle2 },
+    { label: 'Reserved', value: reservedRooms, detail: 'Awaiting check-in', color: 'text-amber-600', icon: CalendarDays },
     { label: 'Occupied', value: occupiedRooms, detail: 'Guest in room', color: 'text-blue-600', icon: Users },
     { label: 'Cleaning', value: cleaningRooms, detail: 'Housekeeping', color: 'text-amber-600', icon: Sparkles },
     { label: 'Maintenance', value: maintenanceRooms, detail: 'Out of order', color: 'text-rose-600', icon: Wrench },

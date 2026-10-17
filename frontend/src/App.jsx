@@ -27,15 +27,13 @@ function App() {
 
           {/* Protected Routes Wrapper */}
           <Route element={<ProtectedRoute />}>
-            <Route element={<DashboardLayout />}>
-              
-              {/* Common Routes (OWNER & STAFF) */}
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/rooms" element={<Rooms />} />
-              <Route path="/guests" element={<Guests />} />
-              <Route path="/bookings" element={<Bookings />} />
-              <Route path="/check-in" element={<CheckIn />} />
-              <Route path="/check-out" element={<CheckOut />} />
+           <Route element={<DashboardLayout />}>
+  <Route path="/dashboard" element={<Dashboard />} />
+  <Route path="/rooms" element={<Rooms />} />
+  <Route path="/guests" element={<Guests />} />
+  <Route path="/bookings" element={<Bookings />} />
+  <Route path="/check-in" element={<CheckIn />} />
+  <Route path="/check-out" element={<CheckOut />} />
 
               {/* OWNER ONLY Routes */}
               <Route element={<RoleProtectedRoute allowedRoles={['OWNER']} />}>

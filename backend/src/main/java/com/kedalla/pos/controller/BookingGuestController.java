@@ -10,7 +10,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/booking-guests")
-@CrossOrigin(origins = "http://localhost:5173")
 @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
 public class BookingGuestController {
 

@@ -17,7 +17,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -58,6 +63,11 @@ public class DashboardController {
         long availableRooms = rooms.stream()
                 .filter(room ->
                         "AVAILABLE".equalsIgnoreCase(room.getStatus()))
+                .count();
+
+        long reservedRooms = rooms.stream()
+                .filter(room ->
+                        "RESERVED".equalsIgnoreCase(room.getStatus()))
                 .count();
 
         long occupiedRooms = rooms.stream()
@@ -128,6 +138,8 @@ public class DashboardController {
 
                         .availableRooms(availableRooms)
 
+                        .reservedRooms(reservedRooms)
+
                         .occupiedRooms(occupiedRooms)
 
                         .cleaningRooms(cleaningRooms)
@@ -157,36 +169,92 @@ public class DashboardController {
     public ResponseEntity<FinancialDashboardDto>
     getFinancialDashboard() {
 
-        /*
-         * NOTE:
-         *
-         * The payment/invoice module has not been implemented yet.
-         * Therefore we do NOT calculate fake revenue here.
-         *
-         * Real financial calculations will be connected later to:
-         *
-         * Invoice
-         * Payment
-         * Payment Method
-         * Booking charges
-         *
-         */
+        List<Room> rooms = roomRepository.findAll();
+        List<Booking> bookings = bookingRepository.findAll();
+        LocalDate today = LocalDate.now();
+        LocalDateTime startOfToday = today.atStartOfDay();
+        LocalDateTime startOfTomorrow = today.plusDays(1).atStartOfDay();
+
+        Map<Long, Double> roomRates = rooms.stream()
+                .collect(Collectors.toMap(
+                        Room::getId,
+                        room -> room.getPrice() == null ? 0.0 : room.getPrice(),
+                        (firstRate, secondRate) -> firstRate
+                ));
+
+        double dailyRevenue = bookings.stream()
+                .filter(booking -> isRevenueBooking(booking))
+                .filter(booking -> overlaps(
+                        booking,
+                        startOfToday,
+                        startOfTomorrow
+                ))
+                .mapToDouble(booking -> roomRates.getOrDefault(
+                        booking.getRoomId(),
+                        0.0
+                ))
+                .sum();
+
+        double totalRevenue = bookings.stream()
+                .filter(booking -> isRevenueBooking(booking))
+                .filter(booking -> booking.getCheckIn() != null)
+                .filter(booking -> !booking.getCheckIn().toLocalDate().isAfter(today))
+                .mapToDouble(booking -> roomRates.getOrDefault(
+                        booking.getRoomId(),
+                        0.0
+                ) * stayNights(booking))
+                .sum();
+
+        long todayPayments = bookings.stream()
+                .filter(booking ->
+                        "CHECKED_IN".equalsIgnoreCase(booking.getStatus())
+                                || "CHECKED_OUT".equalsIgnoreCase(booking.getStatus()))
+                .count();
 
 
         FinancialDashboardDto dto =
                 FinancialDashboardDto.builder()
 
-                        .dailyRevenue(0.0)
+                        .dailyRevenue(dailyRevenue)
 
-                        .todayPayments(0)
+                        .todayPayments(todayPayments)
 
-                        .totalRevenue(0.0)
+                        .totalRevenue(totalRevenue)
 
                         .build();
 
 
         return ResponseEntity.ok(dto);
     }
+
+        private boolean isRevenueBooking(Booking booking) {
+                return booking.getCheckIn() != null
+                                && !"CANCELLED".equalsIgnoreCase(booking.getStatus());
+        }
+
+        private boolean overlaps(
+                        Booking booking,
+                        LocalDateTime periodStart,
+                        LocalDateTime periodEnd
+        ) {
+                return booking.getCheckIn().isBefore(periodEnd)
+                                && (booking.getCheckOut() == null
+                                || booking.getCheckOut().isAfter(periodStart));
+        }
+
+        private long stayNights(Booking booking) {
+                if (booking.getCheckOut() == null) {
+                        return 1;
+                }
+
+                return Math.max(
+                                1,
+                                ChronoUnit.DAYS.between(
+                                                booking.getCheckIn().toLocalDate(),
+                                                booking.getCheckOut().toLocalDate()
+                                )
+                );
+        }
 
 
     // =========================================================
@@ -202,6 +270,8 @@ public class DashboardController {
         private long totalRooms;
 
         private long availableRooms;
+
+        private long reservedRooms;
 
         private long occupiedRooms;
 
