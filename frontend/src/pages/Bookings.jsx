@@ -83,7 +83,7 @@ function Bookings() {
   // =========================================================
   // LOAD ALL DATA
   // =========================================================
-  const fetchAllData = async () => {
+  const fetchAllData = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
@@ -141,11 +141,12 @@ function Bookings() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     fetchAllData()
-  }, [])
+  }, [fetchAllData])
+
 
   // =========================================================
   // HELPERS

@@ -3,7 +3,6 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.User;
 import com.kedalla.pos.service.UserService;
 import com.kedalla.pos.repository.UserRepository;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -215,34 +214,45 @@ public class UserController {
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     public static class CreateUserRequest {
 
         private String username;
         private String password;
         private String role;
+
+        public CreateUserRequest(String username, String password, String role) {
+            this.username = username;
+            this.password = password;
+            this.role = role;
+        }
     }
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     public static class UpdateUserRequest {
 
         private String username;
         private String role;
+
+        public UpdateUserRequest(String username, String role) {
+            this.username = username;
+            this.role = role;
+        }
     }
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     public static class ChangePasswordRequest {
 
         private String newPassword;
+
+        public ChangePasswordRequest(String newPassword) {
+            this.newPassword = newPassword;
+        }
     }
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     public static class UserResponseDto {
 
         private Long id;
@@ -250,5 +260,13 @@ public class UserController {
         private String role;
         private boolean active;
         private String createdAt;
+
+        public UserResponseDto(Long id, String username, String role, boolean active, String createdAt) {
+            this.id = id;
+            this.username = username;
+            this.role = role;
+            this.active = active;
+            this.createdAt = createdAt;
+        }
     }
 }

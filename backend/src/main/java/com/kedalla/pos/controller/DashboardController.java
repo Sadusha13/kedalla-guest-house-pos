@@ -5,7 +5,6 @@ import com.kedalla.pos.entity.Room;
 import com.kedalla.pos.repository.BookingRepository;
 import com.kedalla.pos.repository.RoomRepository;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,7 +20,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @RestController
@@ -263,7 +261,6 @@ public class DashboardController {
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     @Builder
     public static class OperationalDashboardDto {
 
@@ -284,6 +281,20 @@ public class DashboardController {
         private long todayCheckIns;
 
         private long todayCheckOuts;
+
+        public OperationalDashboardDto(long totalRooms, long availableRooms, long reservedRooms,
+                                long occupiedRooms, long cleaningRooms, long maintenanceRooms,
+                                long todayBookings, long todayCheckIns, long todayCheckOuts) {
+                        this.totalRooms = totalRooms;
+                        this.availableRooms = availableRooms;
+                        this.reservedRooms = reservedRooms;
+                        this.occupiedRooms = occupiedRooms;
+                        this.cleaningRooms = cleaningRooms;
+                        this.maintenanceRooms = maintenanceRooms;
+                        this.todayBookings = todayBookings;
+                        this.todayCheckIns = todayCheckIns;
+                        this.todayCheckOuts = todayCheckOuts;
+        }
     }
 
 
@@ -293,7 +304,6 @@ public class DashboardController {
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     @Builder
     public static class FinancialDashboardDto {
 
@@ -302,5 +312,11 @@ public class DashboardController {
         private long todayPayments;
 
         private double totalRevenue;
+
+        public FinancialDashboardDto(double dailyRevenue, long todayPayments, double totalRevenue) {
+            this.dailyRevenue = dailyRevenue;
+            this.todayPayments = todayPayments;
+            this.totalRevenue = totalRevenue;
+        }
     }
 }

@@ -3,7 +3,6 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.User;
 import com.kedalla.pos.repository.UserRepository;
 import com.kedalla.pos.security.JwtService;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -88,28 +87,41 @@ public class AuthenticationController {
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     public static class LoginRequest {
         private String username;
         private String password;
+
+        public LoginRequest(String username, String password) {
+            this.username = username;
+            this.password = password;
+        }
     }
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     @Builder
     public static class AuthenticationResponse {
         private String token;
         private UserDto user;
+
+        public AuthenticationResponse(String token, UserDto user) {
+            this.token = token;
+            this.user = user;
+        }
     }
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     @Builder
     public static class UserDto {
         private Long id;
         private String username;
         private String role;
+
+        public UserDto(Long id, String username, String role) {
+            this.id = id;
+            this.username = username;
+            this.role = role;
+        }
     }
 }
