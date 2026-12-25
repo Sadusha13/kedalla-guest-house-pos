@@ -1,6 +1,7 @@
 package com.kedalla.pos.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -26,6 +27,9 @@ public class Guest {
 
     @Column(name = "vehicle_no")
     private String vehicleNo;
+
+    @Column(name = "guest_date")
+    private LocalDate guestDate;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -100,6 +104,14 @@ public class Guest {
 
     public void setVehicleNo(String vehicleNo) {
         this.vehicleNo = vehicleNo;
+    }
+
+    public LocalDate getGuestDate() {
+        return guestDate;
+    }
+
+    public void setGuestDate(LocalDate guestDate) {
+        this.guestDate = guestDate;
     }
 
     public LocalDateTime getCreatedAt() {

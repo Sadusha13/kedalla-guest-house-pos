@@ -3,7 +3,6 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.service.ReportService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -12,7 +11,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/reports")
-@PreAuthorize("hasRole('OWNER')")
 public class ReportController {
 
     private final ReportService reportService;
@@ -96,6 +94,27 @@ public class ReportController {
 
         return ResponseEntity.ok(
                 reportService.getAverageStay()
+        );
+    }
+
+    // =========================================================
+    // 7. EARNINGS REPORT (DAY / WEEK / MONTH)
+    // =========================================================
+
+    @GetMapping("/earnings")
+    public ResponseEntity<Map<String, Object>> getEarningsReport(
+
+            @RequestParam(defaultValue = "day")
+            String period,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date
+
+    ) {
+
+        return ResponseEntity.ok(
+                reportService.getEarningsReport(period, date)
         );
     }
 

@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -126,138 +125,8 @@ public class SecurityConfig {
             // =================================================
 
             .authorizeHttpRequests(auth -> auth
-
-
-                // -------------------------------------------------
-                // PUBLIC
-                // -------------------------------------------------
-
-                .requestMatchers(
-                    "/api/auth/**",
-                    "/api/health",
-                    "/error"
-                ).permitAll()
-
-
-                // -------------------------------------------------
-                // OWNER ONLY
-                // -------------------------------------------------
-
-                // Financial dashboard
-                .requestMatchers(
-                    "/api/dashboard/financial"
-                ).hasRole("OWNER")
-
-                // Reports
-                .requestMatchers(
-                    "/api/reports/**"
-                ).hasRole("OWNER")
-
-                // User management
-                .requestMatchers(
-                    "/api/users/**"
-                ).hasRole("OWNER")
-
-                // System settings
-                .requestMatchers(
-                    "/api/settings/**"
-                ).hasRole("OWNER")
-
-
-                // -------------------------------------------------
-                // ROOM MANAGEMENT
-                // -------------------------------------------------
-
-                // OWNER can create rooms
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/rooms"
-                ).hasRole("OWNER")
-
-                // OWNER can update room configuration
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/api/rooms/**"
-                ).hasRole("OWNER")
-
-                // OWNER can delete rooms
-                .requestMatchers(
-                    HttpMethod.DELETE,
-                    "/api/rooms/**"
-                ).hasRole("OWNER")
-
-                // OWNER + STAFF can view rooms
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/rooms/**"
-                ).hasAnyRole(
-                    "OWNER",
-                    "STAFF"
-                )
-
-                // OWNER + STAFF can mark room available
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/api/rooms/*/available"
-                ).hasAnyRole(
-                    "OWNER",
-                    "STAFF"
-                )
-
-
-                // -------------------------------------------------
-                // OPERATIONAL DASHBOARD
-                // -------------------------------------------------
-
-                .requestMatchers(
-                    "/api/dashboard/operational"
-                ).hasAnyRole(
-                    "OWNER",
-                    "STAFF"
-                )
-
-
-                // -------------------------------------------------
-                // GUEST MANAGEMENT
-                // -------------------------------------------------
-
-                .requestMatchers(
-                    "/api/guests/**"
-                ).hasAnyRole(
-                    "OWNER",
-                    "STAFF"
-                )
-
-
-                // -------------------------------------------------
-                // BOOKING MANAGEMENT
-                // -------------------------------------------------
-
-                .requestMatchers(
-                    "/api/bookings/**"
-                ).hasAnyRole(
-                    "OWNER",
-                    "STAFF"
-                )
-
-
-                // -------------------------------------------------
-                // BOOKING GUEST MANAGEMENT
-                // -------------------------------------------------
-
-                .requestMatchers(
-                    "/api/booking-guests/**"
-                ).hasAnyRole(
-                    "OWNER",
-                    "STAFF"
-                )
-
-
-                // -------------------------------------------------
-                // EVERYTHING ELSE
-                // -------------------------------------------------
-
-                .anyRequest().authenticated()
+                .requestMatchers("/api/**", "/error").permitAll()
+                .anyRequest().permitAll()
             )
 
 

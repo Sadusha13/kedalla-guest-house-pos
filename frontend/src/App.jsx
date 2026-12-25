@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import { LanguageProvider } from './context/LanguageContext'
 
-import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Rooms from './pages/Rooms'
 import Guests from './pages/Guests'
@@ -19,11 +19,12 @@ import RoleProtectedRoute from './components/RoleProtectedRoute'
 
 function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
         <Routes>
-          {/* Public Login */}
-          <Route path="/" element={<Login />} />
+          {/* Direct entry to Dashboard (no login page) */}
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* Protected Routes Wrapper */}
           <Route element={<ProtectedRoute />}>
@@ -48,10 +49,11 @@ function App() {
           </Route>
 
           {/* Catch-all redirect */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
   )
 }
 

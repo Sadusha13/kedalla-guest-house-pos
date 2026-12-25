@@ -10,10 +10,12 @@ import com.kedalla.pos.repository.GuestRepository;
 import com.kedalla.pos.repository.RoomRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 
 @Service
@@ -377,5 +379,239 @@ public class ReportService {
         );
 
         return data;
+    }
+
+    // =========================================================
+    // 7. EARNINGS REPORT (DAY / WEEK / MONTH)
+    // =========================================================
+
+    public Map<String, Object> getEarningsReport(
+            String period,
+            LocalDate date
+    ) {
+
+        LocalDate targetDate =
+                date != null ? date : LocalDate.now();
+
+        String normalizedPeriod =
+                normalizePeriod(period);
+
+        LocalDate periodStart =
+                getPeriodStart(normalizedPeriod, targetDate);
+
+        LocalDate periodEnd =
+                getPeriodEnd(normalizedPeriod, targetDate);
+
+        List<Room> rooms = roomRepository.findAll();
+        List<Booking> bookings = bookingRepository.findAll();
+
+        Map<Long, Room> roomById = new HashMap<>();
+        for (Room room : rooms) {
+            roomById.put(room.getId(), room);
+        }
+
+        PeriodCalculation selectedCalc = calculatePeriodEarnings(
+                bookings,
+                roomById,
+                periodStart,
+                periodEnd,
+                true
+        );
+
+        LocalDate weekStart = getPeriodStart("week", targetDate);
+        LocalDate weekEnd = getPeriodEnd("week", targetDate);
+        LocalDate monthStart = getPeriodStart("month", targetDate);
+        LocalDate monthEnd = getPeriodEnd("month", targetDate);
+
+        PeriodCalculation dayCalc = calculatePeriodEarnings(
+                bookings,
+                roomById,
+                targetDate,
+                targetDate,
+                false
+        );
+
+        PeriodCalculation weekCalc = calculatePeriodEarnings(
+                bookings,
+                roomById,
+                weekStart,
+                weekEnd,
+                false
+        );
+
+        PeriodCalculation monthCalc = calculatePeriodEarnings(
+                bookings,
+                roomById,
+                monthStart,
+                monthEnd,
+                false
+        );
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("period", normalizedPeriod);
+        response.put("date", targetDate);
+        response.put("startDate", periodStart);
+        response.put("endDate", periodEnd);
+        response.put("totalEarnings", selectedCalc.totalEarnings);
+        response.put("realizedEarnings", selectedCalc.realizedEarnings);
+        response.put("reservedEarnings", selectedCalc.reservedEarnings);
+        response.put("totalNights", selectedCalc.totalNights);
+        response.put("bookingCount", selectedCalc.bookings.size());
+        response.put("dayEarnings", dayCalc.totalEarnings);
+        response.put("weekEarnings", weekCalc.totalEarnings);
+        response.put("monthEarnings", monthCalc.totalEarnings);
+        response.put("dailyBreakdown", selectedCalc.dailyBreakdown);
+        response.put("bookings", selectedCalc.bookings);
+
+        return response;
+    }
+
+    private String normalizePeriod(String period) {
+        if (period == null) {
+            return "day";
+        }
+        return switch (period.trim().toLowerCase()) {
+            case "week" -> "week";
+            case "month" -> "month";
+            default -> "day";
+        };
+    }
+
+    private LocalDate getPeriodStart(String period, LocalDate date) {
+        return switch (period) {
+            case "week" -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            case "month" -> date.withDayOfMonth(1);
+            default -> date;
+        };
+    }
+
+    private LocalDate getPeriodEnd(String period, LocalDate date) {
+        return switch (period) {
+            case "week" -> getPeriodStart("week", date).plusDays(6);
+            case "month" -> date.withDayOfMonth(date.lengthOfMonth());
+            default -> date;
+        };
+    }
+
+    private PeriodCalculation calculatePeriodEarnings(
+            List<Booking> bookings,
+            Map<Long, Room> roomById,
+            LocalDate periodStart,
+            LocalDate periodEnd,
+            boolean includeDetails
+    ) {
+        double totalEarnings = 0.0;
+        double realizedEarnings = 0.0;
+        double reservedEarnings = 0.0;
+        long totalNights = 0L;
+
+        Map<LocalDate, Double> dailyTotals = new LinkedHashMap<>();
+        if (includeDetails) {
+            for (LocalDate d = periodStart; !d.isAfter(periodEnd); d = d.plusDays(1)) {
+                dailyTotals.put(d, 0.0);
+            }
+        }
+
+        List<Map<String, Object>> bookingRows = new ArrayList<>();
+        LocalDate periodExclusiveEnd = periodEnd.plusDays(1);
+
+        for (Booking booking : bookings) {
+            if (booking.getCheckIn() == null
+                    || "CANCELLED".equalsIgnoreCase(booking.getStatus())) {
+                continue;
+            }
+
+            LocalDate checkInDate = booking.getCheckIn().toLocalDate();
+            LocalDate rawCheckOutDate = booking.getCheckOut() != null
+                    ? booking.getCheckOut().toLocalDate()
+                    : checkInDate.plusDays(1);
+            LocalDate effectiveCheckOutDate = rawCheckOutDate.isAfter(checkInDate)
+                    ? rawCheckOutDate
+                    : checkInDate.plusDays(1);
+
+            LocalDate overlapStart = checkInDate.isAfter(periodStart)
+                    ? checkInDate
+                    : periodStart;
+            LocalDate overlapEnd = effectiveCheckOutDate.isBefore(periodExclusiveEnd)
+                    ? effectiveCheckOutDate
+                    : periodExclusiveEnd;
+
+            long nightsInPeriod = ChronoUnit.DAYS.between(overlapStart, overlapEnd);
+            if (nightsInPeriod <= 0) {
+                continue;
+            }
+
+            Room room = roomById.get(booking.getRoomId());
+            double fallbackRoomRate = room != null && room.getPrice() != null
+                    ? room.getPrice()
+                    : 0.0;
+            double nightlyRate = booking.getRoomPrice() != null
+                    ? booking.getRoomPrice()
+                    : fallbackRoomRate;
+            double earning = nightsInPeriod * nightlyRate;
+
+            totalEarnings += earning;
+            totalNights += nightsInPeriod;
+
+            if ("CHECKED_IN".equalsIgnoreCase(booking.getStatus())
+                    || "CHECKED_OUT".equalsIgnoreCase(booking.getStatus())) {
+                realizedEarnings += earning;
+            } else {
+                reservedEarnings += earning;
+            }
+
+            if (includeDetails) {
+                for (LocalDate d = overlapStart; d.isBefore(overlapEnd); d = d.plusDays(1)) {
+                    dailyTotals.computeIfPresent(d, (key, val) -> val + nightlyRate);
+                }
+
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("bookingNo", booking.getBookingNo());
+                row.put("room", room != null ? room.getRoomNumber() : "-");
+                row.put("roomType", room != null ? room.getType() : "-");
+                row.put("checkIn", booking.getCheckIn());
+                row.put("checkOut", booking.getCheckOut());
+                row.put("nightsInPeriod", nightsInPeriod);
+                row.put("nightlyRate", nightlyRate);
+                row.put("earning", earning);
+                row.put("status", booking.getStatus());
+                bookingRows.add(row);
+            }
+        }
+
+        List<Map<String, Object>> dailyBreakdown = new ArrayList<>();
+        if (includeDetails) {
+            bookingRows.sort(
+                    Comparator.comparing(
+                            row -> (LocalDateTime) row.get("checkIn"),
+                            Comparator.nullsLast(Comparator.reverseOrder())
+                    )
+            );
+            for (Map.Entry<LocalDate, Double> entry : dailyTotals.entrySet()) {
+                Map<String, Object> dayRow = new LinkedHashMap<>();
+                dayRow.put("date", entry.getKey());
+                dayRow.put("earning", entry.getValue());
+                dailyBreakdown.add(dayRow);
+            }
+        }
+
+        return new PeriodCalculation(
+                totalEarnings,
+                realizedEarnings,
+                reservedEarnings,
+                totalNights,
+                dailyBreakdown,
+                bookingRows
+        );
+    }
+
+    private record PeriodCalculation(
+            double totalEarnings,
+            double realizedEarnings,
+            double reservedEarnings,
+            long totalNights,
+            List<Map<String, Object>> dailyBreakdown,
+            List<Map<String, Object>> bookings
+    ) {
     }
 }

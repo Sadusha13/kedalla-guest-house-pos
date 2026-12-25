@@ -3,7 +3,6 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.Guest;
 import com.kedalla.pos.service.GuestService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,7 +23,6 @@ public class GuestController {
     // ==========================================
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public List<Guest> getAllGuests() {
         return guestService.getAllGuests();
     }
@@ -35,7 +33,6 @@ public class GuestController {
     // ==========================================
 
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public List<Guest> searchGuests(
             @RequestParam String type,
             @RequestParam String value) {
@@ -67,7 +64,6 @@ public class GuestController {
     // ==========================================
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public ResponseEntity<Guest> getGuestById(
             @PathVariable Long id) {
 
@@ -82,7 +78,6 @@ public class GuestController {
     // ==========================================
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public ResponseEntity<Guest> createGuest(
             @RequestBody Guest guest) {
 
@@ -97,7 +92,6 @@ public class GuestController {
     // ==========================================
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public ResponseEntity<Guest> updateGuest(
             @PathVariable Long id,
             @RequestBody Guest guest) {
@@ -113,7 +107,6 @@ public class GuestController {
     // ==========================================
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<Void> deleteGuest(
             @PathVariable Long id) {
 

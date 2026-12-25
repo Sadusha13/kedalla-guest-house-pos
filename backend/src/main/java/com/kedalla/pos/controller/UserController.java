@@ -6,7 +6,6 @@ import com.kedalla.pos.repository.UserRepository;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,7 +14,6 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/users")
-@PreAuthorize("hasRole('OWNER')")
 public class UserController {
 
     private final UserRepository userRepository;

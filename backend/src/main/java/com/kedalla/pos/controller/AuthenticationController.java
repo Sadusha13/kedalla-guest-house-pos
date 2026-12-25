@@ -12,8 +12,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,15 +25,18 @@ public class AuthenticationController {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final PasswordEncoder passwordEncoder;
 
     public AuthenticationController(
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
-            JwtService jwtService
+            JwtService jwtService,
+            PasswordEncoder passwordEncoder
     ) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @PostMapping("/login")
@@ -83,6 +88,45 @@ public class AuthenticationController {
                 .build();
 
         return ResponseEntity.ok(userDto);
+    }
+
+    @PostMapping("/verify-admin")
+    public ResponseEntity<?> verifyAdminPassword(@RequestBody VerifyAdminRequest request) {
+        String rawPassword = request != null ? request.getPassword() : null;
+        if (rawPassword == null || rawPassword.isBlank()) {
+            return ResponseEntity.status(400).body(Map.of(
+                    "verified", false,
+                    "message", "Password is required"
+            ));
+        }
+
+        List<User> owners = userRepository.findAll().stream()
+                .filter(u -> "OWNER".equalsIgnoreCase(u.getRole()) && Boolean.TRUE.equals(u.getActive()))
+                .toList();
+
+        for (User owner : owners) {
+            if (passwordEncoder.matches(rawPassword, owner.getPassword())) {
+                return ResponseEntity.ok(Map.of(
+                        "verified", true,
+                        "username", owner.getUsername()
+                ));
+            }
+        }
+
+        return ResponseEntity.status(401).body(Map.of(
+                "verified", false,
+                "message", "Incorrect password"
+        ));
+    }
+
+    @Data
+    @NoArgsConstructor
+    public static class VerifyAdminRequest {
+        private String password;
+
+        public VerifyAdminRequest(String password) {
+            this.password = password;
+        }
     }
 
     @Data

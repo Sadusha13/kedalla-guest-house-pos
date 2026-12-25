@@ -51,6 +51,10 @@ public class RoomService {
             room.setStatus("AVAILABLE");
         }
 
+        if (room.getPrice() == null) {
+            room.setPrice(0.0);
+        }
+
         return roomRepository.save(room);
     }
 
@@ -86,9 +90,9 @@ public class RoomService {
                             updatedRoom.getCapacity()
                     );
 
-                    room.setPrice(
-                            updatedRoom.getPrice()
-                    );
+                    if (updatedRoom.getPrice() != null) {
+                        room.setPrice(updatedRoom.getPrice());
+                    }
 
                     if (updatedRoom.getStatus() != null
                             && !updatedRoom.getStatus().isBlank()) {

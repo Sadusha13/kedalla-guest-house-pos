@@ -26,6 +26,9 @@ public class Booking {
     @Column(name = "number_of_guests", nullable = false)
     private Integer numberOfGuests;
 
+    @Column(name = "room_price")
+    private Double roomPrice;
+
     @Column(nullable = false)
     private String status;
 
@@ -78,6 +81,14 @@ public class Booking {
 
     public void setNumberOfGuests(Integer numberOfGuests) {
         this.numberOfGuests = numberOfGuests;
+    }
+
+    public Double getRoomPrice() {
+        return roomPrice;
+    }
+
+    public void setRoomPrice(Double roomPrice) {
+        this.roomPrice = roomPrice;
     }
 
     public String getStatus() {

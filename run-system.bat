@@ -40,6 +40,15 @@ start http://localhost:5173
 
 echo.
 echo ================================================================
-echo  System is running. Keep both windows open.
+echo  System is running! Keep both backend & frontend windows open.
+echo.
+echo  Access URLs:
+echo    - On this PC:      http://localhost:5173
+echo    - On Mobile Phone: Check the "Network" URL in Frontend window
+echo                       (e.g. http://192.168.0.200:5173)
+echo.
+echo  Default Logins:
+echo    - Owner: owner / owner123   (Full admin & financial access)
+echo    - Staff: staff / Staff@123  (Front desk operations)
 echo ================================================================
 pause

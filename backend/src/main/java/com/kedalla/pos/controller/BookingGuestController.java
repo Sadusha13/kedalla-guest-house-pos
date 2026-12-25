@@ -3,14 +3,12 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.BookingGuest;
 import com.kedalla.pos.service.BookingGuestService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/booking-guests")
-@PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
 public class BookingGuestController {
 
     private final BookingGuestService service;

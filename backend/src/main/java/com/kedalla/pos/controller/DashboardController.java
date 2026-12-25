@@ -10,7 +10,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -163,7 +162,6 @@ public class DashboardController {
     // =========================================================
 
     @GetMapping("/financial")
-    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<FinancialDashboardDto>
     getFinancialDashboard() {
 
@@ -187,20 +185,24 @@ public class DashboardController {
                         startOfToday,
                         startOfTomorrow
                 ))
-                .mapToDouble(booking -> roomRates.getOrDefault(
-                        booking.getRoomId(),
-                        0.0
-                ))
+                .mapToDouble(booking -> booking.getRoomPrice() != null
+                        ? booking.getRoomPrice()
+                        : roomRates.getOrDefault(
+                                booking.getRoomId(),
+                                0.0
+                        ))
                 .sum();
 
         double totalRevenue = bookings.stream()
                 .filter(booking -> isRevenueBooking(booking))
                 .filter(booking -> booking.getCheckIn() != null)
                 .filter(booking -> !booking.getCheckIn().toLocalDate().isAfter(today))
-                .mapToDouble(booking -> roomRates.getOrDefault(
-                        booking.getRoomId(),
-                        0.0
-                ) * stayNights(booking))
+                .mapToDouble(booking -> (booking.getRoomPrice() != null
+                        ? booking.getRoomPrice()
+                        : roomRates.getOrDefault(
+                                booking.getRoomId(),
+                                0.0
+                        )) * stayNights(booking))
                 .sum();
 
         long todayPayments = bookings.stream()

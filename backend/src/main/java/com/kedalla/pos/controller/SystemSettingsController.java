@@ -3,14 +3,12 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.SystemSettings;
 import com.kedalla.pos.service.SystemSettingsService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/settings")
-@PreAuthorize("hasRole('OWNER')")
 public class SystemSettingsController {
 
     private final SystemSettingsService settingsService;

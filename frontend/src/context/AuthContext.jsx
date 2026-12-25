@@ -1,77 +1,58 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+﻿import { createContext, useContext, useState } from 'react'
 import api from '../services/api'
 
 const AuthContext = createContext(null)
 
+const DEFAULT_USER = {
+  id: 1,
+  username: 'owner',
+  role: 'OWNER',
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('user')
-    return savedUser ? JSON.parse(savedUser) : null
+  const user = DEFAULT_USER
+  const loading = false
+
+  const [adminUnlocked, setAdminUnlocked] = useState(() => {
+    return sessionStorage.getItem('adminUnlocked') === 'true'
   })
 
-  const [token, setToken] = useState(() => {
-    return localStorage.getItem('token') || null
-  })
-
-  const [loading, setLoading] = useState(true)
-
-  const logout = useCallback(() => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    setToken(null)
-    setUser(null)
-  }, [])
-
-  useEffect(() => {
-    // Verify token validity on load if token exists
-    if (token) {
-      api.get('/api/auth/me')
-        .then((res) => {
-          setUser(res.data)
-          localStorage.setItem('user', JSON.stringify(res.data))
-        })
-        .catch(() => {
-          logout()
-        })
-        .finally(() => setLoading(false))
-    } else {
-      setLoading(false)
-    }
-  }, [token, logout])
-
-  const login = async (username, password) => {
+  const unlockAdmin = async (password) => {
     try {
-      const response = await api.post('/api/auth/login', { username, password })
-      const { token: jwtToken, user: userData } = response.data
-
-      localStorage.setItem('token', jwtToken)
-      localStorage.setItem('user', JSON.stringify(userData))
-
-      setToken(jwtToken)
-      setUser(userData)
-
-      return { success: true, role: userData.role }
+      const response = await api.post('/api/auth/verify-admin', { password })
+      if (response.data?.verified) {
+        sessionStorage.setItem('adminUnlocked', 'true')
+        setAdminUnlocked(true)
+        return { success: true }
+      }
+      return { success: false, message: 'Incorrect password' }
     } catch (err) {
-      console.error('Login error:', err)
-      const errorMsg = err.response?.data?.message || 'Invalid username or password'
-      return { success: false, message: errorMsg }
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Incorrect password',
+      }
     }
   }
 
-  const isAuthenticated = () => {
-    return !!token && !!user
+  const lockAdmin = () => {
+    sessionStorage.removeItem('adminUnlocked')
+    setAdminUnlocked(false)
   }
 
-  const hasRole = (role) => {
-    return user?.role === role
-  }
+  const login = async () => ({ success: true, role: DEFAULT_USER.role })
+  const logout = () => {}
+  const isAuthenticated = () => true
+  const hasRole = (role) => user.role === role
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        token,
+        token: null,
         loading,
+        adminUnlocked,
+        unlockAdmin,
+        lockAdmin,
         login,
         logout,
         isAuthenticated,

@@ -19,7 +19,6 @@ public class Room {
     @Column(nullable = false)
     private Integer capacity;
 
-    @Column(nullable = false)
     private Double price;
 
     @Column(nullable = false)

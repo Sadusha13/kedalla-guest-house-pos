@@ -1,10 +1,13 @@
 package com.kedalla.pos.service;
 
 import com.kedalla.pos.entity.Booking;
+import com.kedalla.pos.entity.BookingGuest;
 import com.kedalla.pos.entity.Room;
+import com.kedalla.pos.repository.BookingGuestRepository;
 import com.kedalla.pos.repository.BookingRepository;
 import com.kedalla.pos.repository.RoomRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -14,63 +17,40 @@ public class BookingService {
 
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
-
-
-    
-    // CONSTRUCTOR
-    
+    private final BookingGuestRepository bookingGuestRepository;
 
     public BookingService(
             BookingRepository bookingRepository,
-            RoomRepository roomRepository) {
-
+            RoomRepository roomRepository,
+            BookingGuestRepository bookingGuestRepository) {
         this.bookingRepository = bookingRepository;
         this.roomRepository = roomRepository;
+        this.bookingGuestRepository = bookingGuestRepository;
     }
 
-
-     
-    // GET ALL BOOKINGS
-   
-
     public List<Booking> getAllBookings() {
-
         return bookingRepository.findAll();
     }
 
-
-    
-    // GET BOOKING BY ID
-    
-
     public Optional<Booking> getBookingById(Long id) {
-
         return bookingRepository.findById(id);
     }
 
-
-
-    // CREATE BOOKING
-    
-
+    @Transactional
     public Booking createBooking(Booking booking) {
+        validateBookingPayload(booking);
 
-        // Check duplicate booking number
         Optional<Booking> existingBooking =
-                bookingRepository.findByBookingNo(
-                        booking.getBookingNo()
-                );
+                bookingRepository.findByBookingNo(booking.getBookingNo().trim());
 
         if (existingBooking.isPresent()) {
-
             throw new IllegalArgumentException(
-                    "Booking number already exists: "
-                            + booking.getBookingNo()
+                    "Booking number already exists: " + booking.getBookingNo()
             );
         }
 
+        booking.setBookingNo(booking.getBookingNo().trim());
 
-        // Check room availability
         List<Booking> overlappingBookings =
                 bookingRepository.findOverlappingBookings(
                         booking.getRoomId(),
@@ -79,335 +59,226 @@ public class BookingService {
                 );
 
         if (!overlappingBookings.isEmpty()) {
-
             throw new IllegalArgumentException(
-                    "Room "
-                            + booking.getRoomId()
-                            + " is already booked for the selected time."
+                    "Room " + booking.getRoomId() + " is already booked for the selected time."
             );
         }
 
         Room room = roomRepository.findById(booking.getRoomId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Room not found."
-                ));
+                .orElseThrow(() -> new IllegalArgumentException("Room not found."));
 
         if (!"AVAILABLE".equalsIgnoreCase(room.getStatus())) {
-            throw new IllegalArgumentException(
-                    "Only AVAILABLE rooms can be reserved."
-            );
+            throw new IllegalArgumentException("Only AVAILABLE rooms can be reserved.");
         }
 
         if (booking.getStatus() == null || booking.getStatus().isBlank()) {
             booking.setStatus("RESERVED");
+        } else {
+            booking.setStatus(booking.getStatus().trim().toUpperCase());
         }
 
         Booking savedBooking = bookingRepository.save(booking);
-        room.setStatus("RESERVED");
-        roomRepository.save(room);
+
+        if ("RESERVED".equalsIgnoreCase(savedBooking.getStatus())
+                || "CONFIRMED".equalsIgnoreCase(savedBooking.getStatus())) {
+            room.setStatus("RESERVED");
+            roomRepository.save(room);
+        }
 
         return savedBooking;
     }
 
+    @Transactional
+    public Optional<Booking> updateBooking(Long id, Booking updatedBooking) {
+        validateBookingPayload(updatedBooking);
 
-    // UPDATE BOOKING
-   
+        return bookingRepository.findById(id).map(booking -> {
+            Long previousRoomId = booking.getRoomId();
+            String cleanBookingNo = updatedBooking.getBookingNo().trim();
 
-    public Optional<Booking> updateBooking(
-            Long id,
-            Booking updatedBooking) {
+            Optional<Booking> duplicateBooking =
+                    bookingRepository.findByBookingNo(cleanBookingNo);
 
-        return bookingRepository.findById(id)
+            if (duplicateBooking.isPresent()
+                    && !duplicateBooking.get().getId().equals(id)) {
+                throw new IllegalArgumentException(
+                        "Booking number already exists: " + cleanBookingNo
+                );
+            }
 
-                .map(booking -> {
-
-                                        Long previousRoomId = booking.getRoomId();
-
-                    // Check duplicate booking number
-                    Optional<Booking> duplicateBooking =
-                            bookingRepository.findByBookingNo(
-                                    updatedBooking.getBookingNo()
-                            );
-
-                    if (duplicateBooking.isPresent()
-                            && !duplicateBooking.get()
-                            .getId()
-                            .equals(id)) {
-
-                        throw new IllegalArgumentException(
-                                "Booking number already exists: "
-                                        + updatedBooking.getBookingNo()
-                        );
-                    }
-
-
-                    // Check room availability
-                    List<Booking> overlappingBookings =
-                            bookingRepository.findOverlappingBookings(
-                                    updatedBooking.getRoomId(),
-                                    updatedBooking.getCheckIn(),
-                                    updatedBooking.getCheckOut()
-                            );
-
-
-                    // Ignore the current booking
-                    boolean conflictExists =
-                            overlappingBookings.stream()
-                                    .anyMatch(
-                                            existing ->
-                                                    !existing.getId()
-                                                            .equals(id)
-                                    );
-
-
-                    if (conflictExists) {
-
-                        throw new IllegalArgumentException(
-                                "Room "
-                                        + updatedBooking.getRoomId()
-                                        + " is already booked for the selected time."
-                        );
-                    }
-
-
-                    // Update booking details
-                    booking.setBookingNo(
-                            updatedBooking.getBookingNo()
-                    );
-
-                    booking.setRoomId(
-                            updatedBooking.getRoomId()
-                    );
-
-                    booking.setCheckIn(
-                            updatedBooking.getCheckIn()
-                    );
-
-                    booking.setCheckOut(
+            List<Booking> overlappingBookings =
+                    bookingRepository.findOverlappingBookings(
+                            updatedBooking.getRoomId(),
+                            updatedBooking.getCheckIn(),
                             updatedBooking.getCheckOut()
                     );
 
-                    booking.setNumberOfGuests(
-                            updatedBooking.getNumberOfGuests()
-                    );
+            boolean conflictExists = overlappingBookings.stream()
+                    .anyMatch(existing -> !existing.getId().equals(id));
 
-                    booking.setStatus(
-                            updatedBooking.getStatus()
-                    );
+            if (conflictExists) {
+                throw new IllegalArgumentException(
+                        "Room " + updatedBooking.getRoomId() + " is already booked for the selected time."
+                );
+            }
 
+            String nextStatus = updatedBooking.getStatus() == null || updatedBooking.getStatus().isBlank()
+                    ? booking.getStatus()
+                    : updatedBooking.getStatus().trim().toUpperCase();
 
-                                        Booking savedBooking = bookingRepository.save(booking);
+            booking.setBookingNo(cleanBookingNo);
+            booking.setRoomId(updatedBooking.getRoomId());
+            booking.setCheckIn(updatedBooking.getCheckIn());
+            booking.setCheckOut(updatedBooking.getCheckOut());
+            booking.setNumberOfGuests(updatedBooking.getNumberOfGuests());
+            booking.setRoomPrice(updatedBooking.getRoomPrice());
+            booking.setStatus(nextStatus);
 
-                                        if (!previousRoomId.equals(updatedBooking.getRoomId())) {
-                                                roomRepository.findById(previousRoomId)
-                                                                .filter(room -> "RESERVED".equalsIgnoreCase(room.getStatus()))
-                                                                .ifPresent(room -> {
-                                                                        room.setStatus("AVAILABLE");
-                                                                        roomRepository.save(room);
-                                                                });
-                                        }
+            Booking savedBooking = bookingRepository.save(booking);
 
-                                        updateRoomStatusForBooking(updatedBooking);
-                                        return savedBooking;
-                });
+            if (!previousRoomId.equals(updatedBooking.getRoomId())) {
+                roomRepository.findById(previousRoomId)
+                        .filter(room -> "RESERVED".equalsIgnoreCase(room.getStatus()))
+                        .ifPresent(room -> {
+                            room.setStatus("AVAILABLE");
+                            roomRepository.save(room);
+                        });
+            }
+
+            updateRoomStatusForBooking(savedBooking);
+            return savedBooking;
+        });
     }
 
-
-
-    // DELETE BOOKING
-    
-
+    @Transactional
     public boolean deleteBooking(Long id) {
-
-                Optional<Booking> booking = bookingRepository.findById(id);
-
-                if (booking.isEmpty()) {
-
+        Optional<Booking> bookingOpt = bookingRepository.findById(id);
+        if (bookingOpt.isEmpty()) {
             return false;
         }
 
-                if ("RESERVED".equalsIgnoreCase(booking.get().getStatus())) {
-                        roomRepository.findById(booking.get().getRoomId())
-                                        .filter(room -> "RESERVED".equalsIgnoreCase(room.getStatus()))
-                                        .ifPresent(room -> {
-                                                room.setStatus("AVAILABLE");
-                                                roomRepository.save(room);
-                                        });
-                }
+        Booking booking = bookingOpt.get();
+
+        List<BookingGuest> links = bookingGuestRepository.findByBookingId(id);
+        if (!links.isEmpty()) {
+            bookingGuestRepository.deleteAll(links);
+        }
+
+        if ("RESERVED".equalsIgnoreCase(booking.getStatus())
+                || "CONFIRMED".equalsIgnoreCase(booking.getStatus())) {
+            roomRepository.findById(booking.getRoomId())
+                    .filter(room -> "RESERVED".equalsIgnoreCase(room.getStatus()))
+                    .ifPresent(room -> {
+                        room.setStatus("AVAILABLE");
+                        roomRepository.save(room);
+                    });
+        } else if ("CHECKED_IN".equalsIgnoreCase(booking.getStatus())) {
+            roomRepository.findById(booking.getRoomId())
+                    .filter(room -> "OCCUPIED".equalsIgnoreCase(room.getStatus()))
+                    .ifPresent(room -> {
+                        room.setStatus("AVAILABLE");
+                        roomRepository.save(room);
+                    });
+        }
 
         bookingRepository.deleteById(id);
-
         return true;
     }
 
-        private void updateRoomStatusForBooking(Booking booking) {
-                roomRepository.findById(booking.getRoomId())
-                                .ifPresent(room -> {
-                                        if ("RESERVED".equalsIgnoreCase(booking.getStatus())) {
-                                                room.setStatus("RESERVED");
-                                                roomRepository.save(room);
-                                        }
-                                });
-        }
-
-
-   
-    // FIND BOOKING BY BOOKING NUMBER
-    
-
-    public Optional<Booking> findByBookingNo(
-            String bookingNo) {
-
-        return bookingRepository.findByBookingNo(
-                bookingNo
-        );
+    private void updateRoomStatusForBooking(Booking booking) {
+        roomRepository.findById(booking.getRoomId()).ifPresent(room -> {
+            if ("RESERVED".equalsIgnoreCase(booking.getStatus())
+                    || "CONFIRMED".equalsIgnoreCase(booking.getStatus())) {
+                if ("AVAILABLE".equalsIgnoreCase(room.getStatus())) {
+                    room.setStatus("RESERVED");
+                    roomRepository.save(room);
+                }
+            } else if ("CANCELLED".equalsIgnoreCase(booking.getStatus())) {
+                if ("RESERVED".equalsIgnoreCase(room.getStatus())) {
+                    room.setStatus("AVAILABLE");
+                    roomRepository.save(room);
+                }
+            }
+        });
     }
 
+    private void validateBookingPayload(Booking booking) {
+        if (booking == null) {
+            throw new IllegalArgumentException("Booking information is required.");
+        }
+        if (booking.getBookingNo() == null || booking.getBookingNo().isBlank()) {
+            throw new IllegalArgumentException("Booking number is required.");
+        }
+        if (booking.getRoomId() == null) {
+            throw new IllegalArgumentException("Room is required.");
+        }
+        if (booking.getCheckIn() == null) {
+            throw new IllegalArgumentException("Check-in date and time are required.");
+        }
+        if (booking.getCheckOut() == null) {
+            throw new IllegalArgumentException("Check-out date and time are required.");
+        }
+        if (!booking.getCheckOut().isAfter(booking.getCheckIn())) {
+            throw new IllegalArgumentException("Check-out must be after check-in.");
+        }
+        if (booking.getNumberOfGuests() == null || booking.getNumberOfGuests() < 1) {
+            throw new IllegalArgumentException("Number of guests must be at least 1.");
+        }
+        if (booking.getRoomPrice() != null && booking.getRoomPrice() < 0) {
+            throw new IllegalArgumentException("Room price cannot be negative.");
+        }
+    }
 
+    public Optional<Booking> findByBookingNo(String bookingNo) {
+        return bookingRepository.findByBookingNo(bookingNo);
+    }
 
-    // CHECK-IN BOOKING
-    
-
+    @Transactional
     public Booking checkIn(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Booking not found."));
 
-        // 1. Find booking
-        Booking booking =
-                bookingRepository.findById(bookingId)
-
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Booking not found."
-                                )
-                        );
-
-
-        // 2. Check booking status
-        // Only RESERVED or CONFIRMED bookings
-        // can be checked in
-
-        if (!"RESERVED".equalsIgnoreCase(
-                booking.getStatus())
-
-                &&
-
-                !"CONFIRMED".equalsIgnoreCase(
-                        booking.getStatus())) {
-
+        if (!"RESERVED".equalsIgnoreCase(booking.getStatus())
+                && !"CONFIRMED".equalsIgnoreCase(booking.getStatus())) {
             throw new IllegalArgumentException(
-                    "Only RESERVED or CONFIRMED bookings "
-                            + "can be checked in."
+                    "Only RESERVED or CONFIRMED bookings can be checked in."
             );
         }
 
+        Room room = roomRepository.findById(booking.getRoomId())
+                .orElseThrow(() -> new IllegalArgumentException("Room not found."));
 
-        // 3. Find room
-        Room room =
-                roomRepository.findById(
-                        booking.getRoomId()
-                )
-
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Room not found."
-                        )
-                );
-
-
-        // 4. Check whether room is already occupied
-
-        if ("OCCUPIED".equalsIgnoreCase(
-                room.getStatus())) {
-
+        if ("OCCUPIED".equalsIgnoreCase(room.getStatus())) {
             throw new IllegalArgumentException(
-                    "Room "
-                            + room.getRoomNumber()
-                            + " is already occupied."
+                    "Room " + room.getRoomNumber() + " is already occupied."
             );
         }
-
-
-        // 5. Change booking status
 
         booking.setStatus("CHECKED_IN");
-
-
-        // 6. Change room status
-
         room.setStatus("OCCUPIED");
 
-
-        // 7. Save room
-
         roomRepository.save(room);
-
-
-        // 8. Save booking
-
         return bookingRepository.save(booking);
     }
 
-
-    
-    // CHECK-OUT BOOKING
-
-
+    @Transactional
     public Booking checkOut(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Booking not found."));
 
-        // 1. Find booking
-        Booking booking =
-                bookingRepository.findById(bookingId)
-
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Booking not found."
-                                )
-                        );
-
-
-        // 2. Only CHECKED_IN bookings
-        // can be checked out
-
-        if (!"CHECKED_IN".equalsIgnoreCase(
-                booking.getStatus())) {
-
+        if (!"CHECKED_IN".equalsIgnoreCase(booking.getStatus())) {
             throw new IllegalArgumentException(
-                    "Only CHECKED_IN bookings "
-                            + "can be checked out."
+                    "Only CHECKED_IN bookings can be checked out."
             );
         }
 
-
-        // 3. Find room
-        Room room =
-                roomRepository.findById(
-                        booking.getRoomId()
-                )
-
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Room not found."
-                        )
-                );
-
-
-        // 4. Change booking status
+        Room room = roomRepository.findById(booking.getRoomId())
+                .orElseThrow(() -> new IllegalArgumentException("Room not found."));
 
         booking.setStatus("CHECKED_OUT");
-
-
-        // 5. Change room status
-        // Room needs cleaning after checkout
-
         room.setStatus("CLEANING");
 
-
-        // 6. Save room
-
         roomRepository.save(room);
-
-
-        // 7. Save booking
-
         return bookingRepository.save(booking);
     }
 }

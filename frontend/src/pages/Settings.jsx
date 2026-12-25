@@ -1,7 +1,7 @@
-
 import { useEffect, useState, useCallback } from 'react'
 import { Save, RefreshCw, Settings as SettingsIcon } from 'lucide-react'
 import api from '../services/api'
+import { useLanguage } from '../context/LanguageContext'
 
 const initialSettings = {
   resortName: '',
@@ -18,6 +18,8 @@ const initialSettings = {
 }
 
 function Settings() {
+  const { t } = useLanguage()
+
   const [form, setForm] = useState(initialSettings)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -46,12 +48,15 @@ function Settings() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Unable to load settings. Please check your connection and login.'
+          t(
+            'සැකසුම් පූරණය කිරීමට නොහැකි විය. කරුණාකර සම්බන්ධතාවය පරීක්ෂා කරන්න.',
+            'Unable to load settings. Please check your connection.'
+          )
       )
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadSettings()
@@ -66,7 +71,9 @@ function Settings() {
         type === 'checkbox'
           ? checked
           : name === 'maxGuests'
-            ? value === '' ? '' : Number(value)
+            ? value === ''
+              ? ''
+              : Number(value)
             : value,
     }))
 
@@ -105,11 +112,16 @@ function Settings() {
         checkOutTime: data.checkOutTime?.slice(0, 5) || '12:00',
       })
 
-      setSuccess('Settings saved successfully.')
+      setSuccess(
+        t('සැකසුම් සාර්ථකව සුරකින ලදී.', 'Settings saved successfully.')
+      )
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Failed to save settings. Please try again.'
+          t(
+            'සැකසුම් සුරැකීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.',
+            'Failed to save settings. Please try again.'
+          )
       )
     } finally {
       setSaving(false)
@@ -117,15 +129,15 @@ function Settings() {
   }
 
   const inputClass =
-    'mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
+    'mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
 
-  const labelClass = 'text-sm font-medium text-gray-700'
+  const labelClass = 'text-base font-semibold text-gray-700'
 
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center gap-2 text-gray-500">
         <RefreshCw size={20} className="animate-spin" />
-        Loading settings...
+        {t('සැකසුම් පූරණය වෙමින් පවතී...', 'Loading settings...')}
       </div>
     )
   }
@@ -139,10 +151,13 @@ function Settings() {
 
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
-            System Settings
+            {t('පද්ධති සැකසුම්', 'System Settings')}
           </h1>
           <p className="text-sm text-gray-500">
-            Manage resort information and system preferences.
+            {t(
+              'නිකේතන තොරතුරු සහ පද්ධති සැකසුම් කළමනාකරණය කරන්න.',
+              'Manage resort information and system preferences.'
+            )}
           </p>
         </div>
       </div>
@@ -168,12 +183,12 @@ function Settings() {
       <form onSubmit={handleSubmit} className="space-y-6">
         <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
           <h2 className="mb-5 text-lg font-semibold text-gray-900">
-            Resort Information
+            {t('නිකේතන තොරතුරු', 'Resort Information')}
           </h2>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <label className={labelClass}>
-              Resort Name *
+              {t('නිකේතනයේ නම *', 'Resort Name *')}
               <input
                 className={inputClass}
                 name="resortName"
@@ -185,7 +200,7 @@ function Settings() {
             </label>
 
             <label className={labelClass}>
-              Telephone Number
+              {t('දුරකථන අංකය', 'Telephone Number')}
               <input
                 className={inputClass}
                 name="telephone"
@@ -196,7 +211,7 @@ function Settings() {
             </label>
 
             <label className={labelClass}>
-              Email Address
+              {t('විද්‍යුත් තැපෑල (Email)', 'Email Address')}
               <input
                 className={inputClass}
                 name="email"
@@ -207,7 +222,7 @@ function Settings() {
             </label>
 
             <label className={labelClass}>
-              WhatsApp Number
+              {t('WhatsApp අංකය', 'WhatsApp Number')}
               <input
                 className={inputClass}
                 name="whatsapp"
@@ -218,7 +233,7 @@ function Settings() {
             </label>
 
             <label className={`${labelClass} md:col-span-2`}>
-              Resort Address
+              {t('නිකේතනයේ ලිපිනය', 'Resort Address')}
               <textarea
                 className={inputClass}
                 name="address"
@@ -232,12 +247,12 @@ function Settings() {
 
         <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
           <h2 className="mb-5 text-lg font-semibold text-gray-900">
-            Booking Preferences
+            {t('වෙන්කිරීම් සැකසුම්', 'Booking Preferences')}
           </h2>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <label className={labelClass}>
-              Default Check-in Time *
+              {t('පැමිණීමේ වේලාව (Check-in) *', 'Default Check-in Time *')}
               <input
                 className={inputClass}
                 name="checkInTime"
@@ -249,7 +264,7 @@ function Settings() {
             </label>
 
             <label className={labelClass}>
-              Default Check-out Time *
+              {t('පිටවීමේ වේලාව (Check-out) *', 'Default Check-out Time *')}
               <input
                 className={inputClass}
                 name="checkOutTime"
@@ -261,7 +276,7 @@ function Settings() {
             </label>
 
             <label className={labelClass}>
-              Maximum Guests *
+              {t('උපරිම අමුත්තන් ගණන *', 'Maximum Guests *')}
               <input
                 className={inputClass}
                 name="maxGuests"
@@ -275,7 +290,7 @@ function Settings() {
             </label>
 
             <label className={labelClass}>
-              Booking Number Prefix *
+              {t('වෙන්කිරීම් අංක උපසර්ගය *', 'Booking Number Prefix *')}
               <input
                 className={inputClass}
                 name="bookingPrefix"
@@ -287,16 +302,17 @@ function Settings() {
             </label>
           </div>
 
-          <p className="mt-4 text-xs text-gray-500">
-            These preferences are stored in the database. Existing booking
-            numbers and booking workflows will not automatically change
-            just because these settings are updated.
+          <p className="mt-4 text-sm text-gray-500">
+            {t(
+              'මෙම සැකසුම් දත්ත සමුදායේ සුරැකේ. මෙම සැකසුම් යාවත්කාලීන කිරීමෙන් දැනටමත් පවතින වෙන්කිරීම් අංක ස්වයංක්‍රීයව වෙනස් නොවේ.',
+              'These preferences are stored in the database. Existing booking numbers will not automatically change when updated.'
+            )}
           </p>
         </section>
 
         <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
           <h2 className="mb-5 text-lg font-semibold text-gray-900">
-            System Preferences
+            {t('පද්ධති මනාපයන්', 'System Preferences')}
           </h2>
 
           <label className="flex cursor-pointer items-start gap-3">
@@ -310,17 +326,19 @@ function Settings() {
 
             <span>
               <span className="block text-sm font-medium text-gray-900">
-                System Active
+                {t('පද්ධතිය සක්‍රීයයි', 'System Active')}
               </span>
               <span className="mt-1 block text-sm text-gray-500">
-                Indicates whether the system is marked as active in settings.
-                This switch does not yet disable logins or block system access.
+                {t(
+                  'සැකසුම් තුළ පද්ධතිය සක්‍රීය ලෙස සලකුණු කර ඇති බව පෙන්වයි.',
+                  'Indicates whether the system is marked as active in settings.'
+                )}
               </span>
             </span>
           </label>
 
           <label className={`${labelClass} mt-5 block`}>
-            System Name *
+            {t('පද්ධතියේ නම *', 'System Name *')}
             <input
               className={inputClass}
               name="systemName"
@@ -340,7 +358,7 @@ function Settings() {
             className="flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
             <RefreshCw size={17} />
-            Reset Changes
+            {t('වෙනස්කම් යළි සකසන්න', 'Reset Changes')}
           </button>
 
           <button
@@ -349,7 +367,9 @@ function Settings() {
             className="flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             <Save size={17} />
-            {saving ? 'Saving...' : 'Save Settings'}
+            {saving
+              ? t('සුරකිමින්...', 'Saving...')
+              : t('සැකසුම් සුරකින්න', 'Save Settings')}
           </button>
         </div>
       </form>

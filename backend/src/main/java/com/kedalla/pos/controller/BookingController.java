@@ -3,14 +3,12 @@ package com.kedalla.pos.controller;
 import com.kedalla.pos.entity.Booking;
 import com.kedalla.pos.service.BookingService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/bookings")
-@PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
 public class BookingController {
 
     private final BookingService bookingService;
@@ -73,7 +71,6 @@ public class BookingController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('OWNER', 'STAFF')")
     public ResponseEntity<Void> deleteBooking(@PathVariable Long id) {
         boolean deleted = bookingService.deleteBooking(id);
         if (!deleted) {
